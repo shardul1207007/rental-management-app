@@ -37,6 +37,9 @@ class Tenancy {
     this.depositVerifiedAt,
     this.openingMeterReading = 0,
     this.idProofUrl,
+    this.aadhaarCardUrl,
+    this.panCardUrl,
+    this.otherDocUrl,
     this.agreementDocUrl,
     this.moveInPhotoUrls = const [],
     this.businessName,
@@ -88,6 +91,9 @@ class Tenancy {
   final DateTime? depositVerifiedAt;
   final double openingMeterReading;
   final String? idProofUrl;
+  final String? aadhaarCardUrl;
+  final String? panCardUrl;
+  final String? otherDocUrl;
   final String? agreementDocUrl;
   final List<String> moveInPhotoUrls;
 
@@ -230,6 +236,9 @@ class Tenancy {
       openingMeterReading:
           ModelParseUtils.parseDouble(map['opening_meter_reading']),
       idProofUrl: map['id_proof_url'] as String?,
+      aadhaarCardUrl: map['aadhaar_card_url'] as String?,
+      panCardUrl: map['pan_card_url'] as String?,
+      otherDocUrl: map['other_doc_url'] as String?,
       agreementDocUrl: map['agreement_doc_url'] as String?,
       moveInPhotoUrls: ModelParseUtils.parseStringList(map['move_in_photo_urls']),
       businessName: map['business_name'] as String?,
@@ -291,6 +300,9 @@ class Tenancy {
       'deposit_verified_at': ModelParseUtils.toTimestamp(depositVerifiedAt),
       'opening_meter_reading': openingMeterReading,
       'id_proof_url': idProofUrl,
+      'aadhaar_card_url': aadhaarCardUrl,
+      'pan_card_url': panCardUrl,
+      'other_doc_url': otherDocUrl,
       'agreement_doc_url': agreementDocUrl,
       'move_in_photo_urls': moveInPhotoUrls,
       'business_name': businessName,
@@ -346,6 +358,9 @@ class Tenancy {
     DateTime? depositVerifiedAt,
     double? openingMeterReading,
     String? idProofUrl,
+    String? aadhaarCardUrl,
+    String? panCardUrl,
+    String? otherDocUrl,
     String? agreementDocUrl,
     List<String>? moveInPhotoUrls,
     String? businessName,
@@ -401,6 +416,9 @@ class Tenancy {
       depositVerifiedAt: depositVerifiedAt ?? this.depositVerifiedAt,
       openingMeterReading: openingMeterReading ?? this.openingMeterReading,
       idProofUrl: idProofUrl ?? this.idProofUrl,
+      aadhaarCardUrl: aadhaarCardUrl ?? this.aadhaarCardUrl,
+      panCardUrl: panCardUrl ?? this.panCardUrl,
+      otherDocUrl: otherDocUrl ?? this.otherDocUrl,
       agreementDocUrl: agreementDocUrl ?? this.agreementDocUrl,
       moveInPhotoUrls: moveInPhotoUrls ?? this.moveInPhotoUrls,
       businessName: businessName ?? this.businessName,

@@ -12,16 +12,31 @@ import '../../../models/models.dart';
 import '../../../widgets/loading_overlay.dart';
 
 class SubmitPaymentScreen extends StatefulWidget {
-  const SubmitPaymentScreen({super.key, required MonthlyBill this.bill})
-      : tenancy = null;
+  const SubmitPaymentScreen({
+    super.key,
+    required MonthlyBill this.bill,
+    this.amountOverride,
+  })  : tenancy = null,
+        isLightBillOnly = false;
+
+  const SubmitPaymentScreen.lightBill({
+    super.key,
+    required MonthlyBill this.bill,
+    this.amountOverride,
+  })  : tenancy = null,
+        isLightBillOnly = true;
 
   const SubmitPaymentScreen.deposit({
     super.key,
     required Tenancy this.tenancy,
-  }) : bill = null;
+  })  : bill = null,
+        amountOverride = null,
+        isLightBillOnly = false;
 
   final MonthlyBill? bill;
   final Tenancy? tenancy;
+  final double? amountOverride;
+  final bool isLightBillOnly;
 
   bool get isDeposit => tenancy != null;
 
@@ -88,11 +103,20 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
           note: note.isEmpty ? null : note,
         );
       } else {
+        final effectiveAmount = widget.amountOverride ??
+            (widget.isLightBillOnly
+                ? widget.bill!.lightBillAmount
+                : widget.bill!.balancePending);
+        final formattedNote = widget.isLightBillOnly
+            ? (note.isEmpty
+                ? 'Light Bill Payment (${CurrencyFormatter.format(effectiveAmount)})'
+                : 'Light Bill Payment (${CurrencyFormatter.format(effectiveAmount)}) • $note')
+            : (note.isEmpty ? null : note);
         await firestore.submitTenantPaymentProof(
           bill: widget.bill!,
           mode: _mode,
           screenshotUrl: url,
-          note: note.isEmpty ? null : note,
+          note: formattedNote,
         );
       }
 
@@ -102,7 +126,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
             content: Text(
               widget.isDeposit
                   ? 'Security deposit payment submitted for owner approval!'
-                  : 'Monthly rent payment submitted for owner approval!',
+                  : (widget.isLightBillOnly
+                      ? 'Light bill payment submitted for owner approval!'
+                      : 'Monthly rent payment submitted for owner approval!'),
             ),
           ),
         );
@@ -122,16 +148,23 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final isDeposit = widget.isDeposit;
+    final isLightBill = widget.isLightBillOnly;
     final amountPayable = isDeposit
         ? widget.tenancy!.depositBalancePending
-        : widget.bill!.balancePending;
+        : (widget.amountOverride ??
+            (isLightBill
+                ? widget.bill!.lightBillAmount
+                : widget.bill!.balancePending));
     final roomLabel =
         isDeposit ? widget.tenancy!.roomNumber : widget.bill!.roomNumber;
-    final titleText =
-        isDeposit ? 'Pay Security Deposit' : 'Pay Monthly Rent';
+    final titleText = isDeposit
+        ? 'Pay Security Deposit'
+        : (isLightBill ? 'Pay Light Bill' : 'Pay Monthly Rent');
     final subtitleText = isDeposit
         ? 'Move-In Security Deposit • Unit $roomLabel'
-        : '${AppDateUtils.formatBillingMonth(widget.bill!.billingMonth)} • Unit $roomLabel';
+        : (isLightBill
+            ? '${AppDateUtils.formatBillingMonth(widget.bill!.billingMonth)} • ${widget.bill!.unitsConsumed.toStringAsFixed(0)} Units • Unit $roomLabel'
+            : '${AppDateUtils.formatBillingMonth(widget.bill!.billingMonth)} • Unit $roomLabel');
 
     return LoadingOverlay(
       isLoading: _isUploading,
@@ -171,6 +204,7 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                     ),
                   ),
                   if (!isDeposit &&
+                      !isLightBill &&
                       widget.bill!.lightBillStatus ==
                           LightBillStatus.awaitingReading) ...[
                     const SizedBox(height: 6),
@@ -264,7 +298,9 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
               label: Text(
                 isDeposit
                     ? 'Submit Deposit Payment'
-                    : 'Submit Monthly Rent Payment',
+                    : (isLightBill
+                        ? 'Submit Light Bill Payment'
+                        : 'Submit Monthly Rent Payment'),
               ),
             ),
           ],

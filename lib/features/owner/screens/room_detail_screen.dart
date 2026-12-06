@@ -804,54 +804,103 @@ class _KycAndPhotosCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'KYC, Rules Sign-Off & Move-In Photos',
-              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text('Native Address: ${tenancy.nativeAddress}'),
-            Text(
-              'Emergency: ${tenancy.emergencyContactName} (${tenancy.emergencyContactPhone})',
-            ),
-            Text(
-              'House Rules Accepted: ${tenancy.rulesAcceptedAt != null ? AppDateUtils.formatDateTime(tenancy.rulesAcceptedAt) : 'Pending Tenant Sign-Off'}',
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
+    final firestore = context.read<FirestoreService>();
+    return StreamBuilder<List<IssueNotice>>(
+      stream: firestore.watchTenantIssues(
+        tenancy.id,
+        ownerId: tenancy.ownerId,
+      ),
+      builder: (context, snap) {
+        final kycDocs = (snap.data ?? const [])
+            .where(
+              (i) => i.type == IssueNoticeType.kycDocument && i.photoUrl != null,
+            )
+            .toList();
+
+        String? latestByType(TenantDocumentType type, String? directUrl) {
+          for (final rec in kycDocs) {
+            if (rec.description == type.value) return rec.photoUrl;
+          }
+          return directUrl;
+        }
+
+        final aadhaarUrl = latestByType(
+          TenantDocumentType.aadhaar,
+          tenancy.aadhaarCardUrl ?? tenancy.idProofUrl,
+        );
+        final panUrl = latestByType(
+          TenantDocumentType.pan,
+          tenancy.panCardUrl,
+        );
+        final otherDocs = kycDocs
+            .where((d) => d.description == TenantDocumentType.other.value)
+            .toList();
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (tenancy.idProofUrl != null)
-                  NetworkImageThumbnail(
-                    imageUrl: tenancy.idProofUrl!,
-                    caption: 'ID Proof (Aadhaar)',
-                  ),
-                if (tenancy.agreementDocUrl != null)
-                  NetworkImageThumbnail(
-                    imageUrl: tenancy.agreementDocUrl!,
-                    caption: 'Rental Agreement',
-                  ),
-                if (tenancy.shopActLicenseUrl != null)
-                  NetworkImageThumbnail(
-                    imageUrl: tenancy.shopActLicenseUrl!,
-                    caption: 'Shop Act / Gumasta',
-                  ),
-                for (var i = 0; i < tenancy.moveInPhotoUrls.length; i++)
-                  NetworkImageThumbnail(
-                    imageUrl: tenancy.moveInPhotoUrls[i],
-                    caption: 'Move-In Photo ${i + 1}',
-                  ),
+                const Text(
+                  'KYC, Rules Sign-Off & Move-In Photos',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text('Native Address: ${tenancy.nativeAddress}'),
+                Text(
+                  'Emergency: ${tenancy.emergencyContactName} (${tenancy.emergencyContactPhone})',
+                ),
+                Text(
+                  'House Rules Accepted: ${tenancy.rulesAcceptedAt != null ? AppDateUtils.formatDateTime(tenancy.rulesAcceptedAt) : 'Pending Tenant Sign-Off'}',
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    if (aadhaarUrl != null)
+                      NetworkImageThumbnail(
+                        imageUrl: aadhaarUrl,
+                        caption: 'Aadhaar Card',
+                      ),
+                    if (panUrl != null)
+                      NetworkImageThumbnail(
+                        imageUrl: panUrl,
+                        caption: 'PAN Card',
+                      ),
+                    if (tenancy.agreementDocUrl != null)
+                      NetworkImageThumbnail(
+                        imageUrl: tenancy.agreementDocUrl!,
+                        caption: 'Rental Agreement',
+                      ),
+                    if (tenancy.shopActLicenseUrl != null)
+                      NetworkImageThumbnail(
+                        imageUrl: tenancy.shopActLicenseUrl!,
+                        caption: 'Shop Act / Gumasta',
+                      ),
+                    if (otherDocs.isEmpty && tenancy.otherDocUrl != null)
+                      NetworkImageThumbnail(
+                        imageUrl: tenancy.otherDocUrl!,
+                        caption: 'Other KYC',
+                      ),
+                    for (final d in otherDocs)
+                      NetworkImageThumbnail(
+                        imageUrl: d.photoUrl!,
+                        caption: d.title,
+                      ),
+                    for (var i = 0; i < tenancy.moveInPhotoUrls.length; i++)
+                      NetworkImageThumbnail(
+                        imageUrl: tenancy.moveInPhotoUrls[i],
+                        caption: 'Move-In Photo ${i + 1}',
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

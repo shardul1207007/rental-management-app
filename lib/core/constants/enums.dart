@@ -202,7 +202,8 @@ enum RuleTargetScope {
 enum IssueNoticeType {
   issue('issue'),
   broadcast('broadcast'),
-  vacateNotice('vacate_notice');
+  vacateNotice('vacate_notice'),
+  kycDocument('kyc_document');
 
   const IssueNoticeType(this.value);
   final String value;
@@ -211,6 +212,23 @@ enum IssueNoticeType {
     return IssueNoticeType.values.firstWhere(
       (e) => e.value == value,
       orElse: () => IssueNoticeType.issue,
+    );
+  }
+}
+
+enum TenantDocumentType {
+  aadhaar('aadhaar', 'Aadhaar Card'),
+  pan('pan', 'PAN Card'),
+  other('other', 'Other KYC Document');
+
+  const TenantDocumentType(this.value, this.label);
+  final String value;
+  final String label;
+
+  static TenantDocumentType fromString(String? value) {
+    return TenantDocumentType.values.firstWhere(
+      (e) => e.value == value,
+      orElse: () => TenantDocumentType.other,
     );
   }
 }

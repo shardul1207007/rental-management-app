@@ -645,6 +645,69 @@ class FirestoreService {
     });
   }
 
+  Future<void> uploadTenantDocument({
+    required Tenancy tenancy,
+    required TenantDocumentType docType,
+    required String fileUrl,
+    String? customLabel,
+  }) async {
+    final now = DateTime.now();
+    final currentUid = fb_auth.FirebaseAuth.instance.currentUser?.uid;
+    final resolvedUid = tenancy.tenantUid ?? currentUid;
+    final title = (customLabel != null && customLabel.trim().isNotEmpty)
+        ? customLabel.trim()
+        : docType.label;
+
+    final logRef =
+        _firestore.collection(AppConstants.issuesNoticesCollection).doc();
+    final docRecord = IssueNotice(
+      id: logRef.id,
+      propertyId: tenancy.propertyId,
+      roomId: tenancy.roomId,
+      roomNumber: tenancy.roomNumber,
+      tenancyId: tenancy.id,
+      ownerId: tenancy.ownerId,
+      tenantUid: resolvedUid,
+      tenantName: tenancy.tenantName,
+      type: IssueNoticeType.kycDocument,
+      title: title,
+      description: docType.value,
+      photoUrl: fileUrl,
+      status: IssueStatus.resolved,
+      billingMonth: AppDateUtils.billingMonthKey(now),
+      createdAt: now,
+      updatedAt: now,
+    );
+    await logRef.set(docRecord.toMap());
+
+    // Best-effort sync onto tenancy document too (works once updated rules allow it)
+    try {
+      final fieldName = switch (docType) {
+        TenantDocumentType.aadhaar => 'aadhaar_card_url',
+        TenantDocumentType.pan => 'pan_card_url',
+        TenantDocumentType.other => 'other_doc_url',
+      };
+      await _firestore
+          .collection(AppConstants.tenanciesCollection)
+          .doc(tenancy.id)
+          .update({
+        fieldName: fileUrl,
+        if (docType == TenantDocumentType.aadhaar && tenancy.idProofUrl == null)
+          'id_proof_url': fileUrl,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+
+    try {
+      await _messaging.queueNotification(
+        targetUid: tenancy.ownerId,
+        title: 'KYC Document Uploaded (${tenancy.roomNumber})',
+        body: '${tenancy.tenantName} uploaded $title.',
+        data: {'tenancy_id': tenancy.id, 'type': 'kyc_document'},
+      );
+    } catch (_) {}
+  }
+
   Future<void> submitVacateNotice({
     required Tenancy tenancy,
   }) async {

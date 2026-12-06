@@ -87,6 +87,10 @@ service cloud.firestore {
           || (resource.data.tenant_uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['rules_accepted_at', 'status', 'vacate_notice_submitted_at', 'expected_vacate_date', 'updated_at']))
+          // Active tenant uploading KYC documents (Aadhaar, PAN, other IDs)
+          || (resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['id_proof_url', 'aadhaar_card_url', 'pan_card_url', 'other_doc_url', 'shop_act_license_url', 'updated_at']))
           // Active tenant submitting security deposit payment proof
           || (resource.data.tenant_uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()

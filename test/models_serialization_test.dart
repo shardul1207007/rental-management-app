@@ -107,11 +107,17 @@ void main() {
         depositPaymentNote: 'UTR998877',
         businessName: 'Suresh Electronics',
         gstNumber: '27ABCDE1234F1Z5',
+        aadhaarCardUrl: 'https://example.com/aadhaar.jpg',
+        panCardUrl: 'https://example.com/pan.jpg',
+        otherDocUrl: 'https://example.com/other.jpg',
         createdAt: now,
         updatedAt: now,
       );
       final parsedTenancy = Tenancy.fromMap(tenancy.toMap(), docId: 't1');
       expect(parsedTenancy.gstNumber, '27ABCDE1234F1Z5');
+      expect(parsedTenancy.aadhaarCardUrl, 'https://example.com/aadhaar.jpg');
+      expect(parsedTenancy.panCardUrl, 'https://example.com/pan.jpg');
+      expect(parsedTenancy.otherDocUrl, 'https://example.com/other.jpg');
       expect(parsedTenancy.depositStatus, DepositPaymentStatus.pendingApproval);
       expect(parsedTenancy.depositPaymentMode, PaymentMode.upi);
       expect(parsedTenancy.depositBalancePending, 50000);
