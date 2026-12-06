@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
@@ -89,7 +90,7 @@ class _PartialRequestCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Month: ${AppDateUtils.formatBillingMonth(request.billingMonth)} | Orig Due: ${AppDateUtils.formatDate(request.originalDueDate)}',
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
             ),
             const SizedBox(height: 6),
             Text(
@@ -104,7 +105,7 @@ class _PartialRequestCard extends StatelessWidget {
               Text(
                 'Extended Due Date: ${AppDateUtils.formatDate(request.approvedExtendedDueDate)}',
                 style: const TextStyle(
-                  color: Color(0xFF16A34A),
+                  color: AppTheme.paidGreen,
                   fontWeight: FontWeight.w700,
                 ),
               ),

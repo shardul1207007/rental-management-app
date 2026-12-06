@@ -110,7 +110,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                               ),
                               child: const Icon(
                                 Icons.lock_clock_outlined,
-                                color: Colors.white,
+                                color: AppTheme.creamWhite,
                                 size: 30,
                               ),
                             ),
@@ -133,9 +133,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.primaryIndigo
-                                    .withValues(alpha: 0.08),
+                                color: AppTheme.infoBg,
                                 borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppTheme.infoBorder),
                               ),
                               child: Text(
                                 'OTP sent to ${auth.pendingPhone ?? ''}',

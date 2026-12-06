@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/excel_generator.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
@@ -111,7 +112,7 @@ class _ReportsArchiveScreenState extends State<ReportsArchiveScreen> {
                     const SizedBox(height: 6),
                     const Text(
                       'Exports Monthly Summary, Room-by-Room Payment Ledger (=SUM totals), and Extensions & Issues Log.',
-                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -226,7 +227,7 @@ class _ReportsArchiveScreenState extends State<ReportsArchiveScreen> {
                         child: ListTile(
                           leading: const Icon(
                             Icons.picture_as_pdf,
-                            color: Color(0xFFDC2626),
+                            color: AppTheme.overdueRed,
                           ),
                           title: Text(
                             '${archive.roomNumber} • ${archive.tenantName}',

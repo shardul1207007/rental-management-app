@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 
 class NetworkImageThumbnail extends StatelessWidget {
   const NetworkImageThumbnail({
@@ -38,7 +39,7 @@ class NetworkImageThumbnail extends StatelessWidget {
           placeholder: (_, __) => Container(
             width: width,
             height: height,
-            color: const Color(0xFFE2E8F0),
+            color: AppTheme.creamSubtle,
             child: const Center(
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
@@ -46,8 +47,11 @@ class NetworkImageThumbnail extends StatelessWidget {
           errorWidget: (_, __, ___) => Container(
             width: width,
             height: height,
-            color: const Color(0xFFE2E8F0),
-            child: const Icon(Icons.broken_image_outlined),
+            color: AppTheme.creamSubtle,
+            child: const Icon(
+              Icons.broken_image_outlined,
+              color: AppTheme.textMuted,
+            ),
           ),
         ),
       ),
@@ -67,10 +71,10 @@ class _FullScreenImageViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppTheme.navyDeep,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: AppTheme.navyDeep,
+        foregroundColor: AppTheme.creamWhite,
         title: Text(caption ?? 'Document / Photo'),
       ),
       body: Center(
@@ -81,10 +85,10 @@ class _FullScreenImageViewer extends StatelessWidget {
             imageUrl: imageUrl,
             fit: BoxFit.contain,
             placeholder: (_, __) =>
-                const CircularProgressIndicator(color: Colors.white),
+                const CircularProgressIndicator(color: AppTheme.creamWhite),
             errorWidget: (_, __, ___) => const Icon(
               Icons.broken_image_outlined,
-              color: Colors.white,
+              color: AppTheme.creamWhite,
               size: 48,
             ),
           ),

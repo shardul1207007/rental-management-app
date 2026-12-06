@@ -78,7 +78,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                             'Tell us your name and whether you manage buildings or are looking for / living in a rented unit.',
                         trailing: Icon(
                           Icons.waving_hand_rounded,
-                          color: Colors.white,
+                          color: AppTheme.creamHighlight,
                           size: 30,
                         ),
                       ),
@@ -175,8 +175,7 @@ class _RoleOptionCard extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color:
-              selected ? accentColor.withValues(alpha: 0.06) : Colors.white,
+          color: selected ? AppTheme.infoBg : AppTheme.creamSurface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected ? accentColor : AppTheme.borderLight,
@@ -196,7 +195,7 @@ class _RoleOptionCard extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                color: selected ? Colors.white : accentColor,
+                color: selected ? AppTheme.creamWhite : accentColor,
                 size: 24,
               ),
             ),
@@ -249,7 +248,7 @@ class _RoleOptionCard extends StatelessWidget {
               selected
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
-              color: selected ? accentColor : const Color(0xFF94A3B8),
+              color: selected ? accentColor : AppTheme.textMuted,
               size: 24,
             ),
           ],

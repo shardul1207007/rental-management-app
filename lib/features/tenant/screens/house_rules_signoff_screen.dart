@@ -82,12 +82,15 @@ class _HouseRulesSignoffScreenState extends State<HouseRulesSignoffScreen> {
                     trailing: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
+                        color: AppTheme.creamWhite.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppTheme.creamHighlight.withValues(alpha: 0.28),
+                        ),
                       ),
                       child: const Icon(
                         Icons.gavel_rounded,
-                        color: Colors.white,
+                        color: AppTheme.creamWhite,
                         size: 24,
                       ),
                     ),
@@ -174,7 +177,7 @@ class _HouseRulesSignoffScreenState extends State<HouseRulesSignoffScreen> {
                 ),
                 Container(
                   decoration: const BoxDecoration(
-                    color: Colors.white,
+                    color: AppTheme.creamSurface,
                     border: Border(top: BorderSide(color: AppTheme.borderLight)),
                   ),
                   child: SafeArea(

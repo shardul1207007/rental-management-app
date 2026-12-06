@@ -115,9 +115,9 @@ class AgreementExpiryBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppTheme.expiryAmber.withValues(alpha: 0.14),
+        color: AppTheme.warningBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.expiryAmber.withValues(alpha: 0.65)),
+        border: Border.all(color: AppTheme.warningBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -125,7 +125,7 @@ class AgreementExpiryBadge extends StatelessWidget {
           const Icon(
             Icons.schedule_rounded,
             size: 13.5,
-            color: Color(0xFFB45309),
+            color: AppTheme.warningInk,
           ),
           const SizedBox(width: 5),
           Text(
@@ -133,7 +133,7 @@ class AgreementExpiryBadge extends StatelessWidget {
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF92400E),
+              color: AppTheme.warningInk,
             ),
           ),
         ],

@@ -190,9 +190,9 @@ class UnitListingDetailScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: AppTheme.successBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                        border: Border.all(color: AppTheme.successBorder),
                       ),
                       child: Row(
                         children: [
@@ -206,7 +206,7 @@ class UnitListingDetailScreen extends StatelessWidget {
                             child: Text(
                               'Visit request sent (${latest.status.label}) • ${AppDateUtils.formatDateTime(latest.createdAt)}',
                               style: const TextStyle(
-                                color: Color(0xFF166534),
+                                color: AppTheme.successInk,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                               ),

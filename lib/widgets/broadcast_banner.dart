@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 import '../core/utils/date_utils.dart';
 
 class BroadcastAlertBanner extends StatelessWidget {
@@ -22,15 +23,15 @@ class BroadcastAlertBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+          colors: [AppTheme.warningBg, Color(0xFFF6E7C3)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.6)),
+        border: Border.all(color: AppTheme.warningBorder),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD97706).withValues(alpha: 0.08),
+            color: AppTheme.navyDeep.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -42,12 +43,12 @@ class BroadcastAlertBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+              color: AppTheme.expiryAmber.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.campaign_rounded,
-              color: Color(0xFFB45309),
+              color: AppTheme.warningInk,
               size: 22,
             ),
           ),
@@ -60,7 +61,7 @@ class BroadcastAlertBanner extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF78350F),
+                    color: AppTheme.textPrimary,
                     fontSize: 14,
                   ),
                 ),
@@ -68,7 +69,7 @@ class BroadcastAlertBanner extends StatelessWidget {
                 Text(
                   message,
                   style: const TextStyle(
-                    color: Color(0xFF92400E),
+                    color: AppTheme.warningInk,
                     fontSize: 13,
                     height: 1.35,
                   ),
@@ -80,7 +81,7 @@ class BroadcastAlertBanner extends StatelessWidget {
                       const Icon(
                         Icons.schedule_rounded,
                         size: 12,
-                        color: Color(0xFFB45309),
+                        color: AppTheme.pendingYellow,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -88,7 +89,7 @@ class BroadcastAlertBanner extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFB45309),
+                          color: AppTheme.pendingYellow,
                         ),
                       ),
                     ],
@@ -99,7 +100,11 @@ class BroadcastAlertBanner extends StatelessWidget {
           ),
           if (onClear != null)
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF92400E)),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppTheme.warningInk,
+              ),
               onPressed: onClear,
               tooltip: 'Clear Notice',
               visualDensity: VisualDensity.compact,

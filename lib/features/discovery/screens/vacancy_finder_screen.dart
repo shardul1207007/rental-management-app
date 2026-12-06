@@ -48,7 +48,7 @@ class VacancyFinderScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.creamSurface,
               border: Border(bottom: BorderSide(color: AppTheme.borderLight)),
             ),
             child: Column(
@@ -189,7 +189,7 @@ class _MarketplaceFilterPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? AppTheme.primaryIndigo : const Color(0xFFF1F5F9),
+            color: selected ? AppTheme.primaryIndigo : AppTheme.creamSubtle,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
@@ -197,7 +197,7 @@ class _MarketplaceFilterPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppTheme.textPrimary,
+              color: selected ? AppTheme.creamWhite : AppTheme.textPrimary,
             ),
           ),
         ),
@@ -309,7 +309,7 @@ class _VacancyListingCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: AppTheme.creamSubtle.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.borderLight),
                   ),
@@ -364,9 +364,7 @@ class _VacancyListingCard extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: isNotice
-                          ? const Color(0xFFDBEAFE)
-                          : const Color(0xFFDCFCE7),
+                      color: isNotice ? AppTheme.infoBg : AppTheme.successBg,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -376,9 +374,8 @@ class _VacancyListingCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: isNotice
-                            ? const Color(0xFF1E40AF)
-                            : const Color(0xFF166534),
+                        color:
+                            isNotice ? AppTheme.infoInk : AppTheme.successInk,
                       ),
                     ),
                   ),

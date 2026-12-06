@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 
 Future<bool> showConfirmDialog(
   BuildContext context, {
@@ -20,7 +21,7 @@ Future<bool> showConfirmDialog(
         ),
         FilledButton(
           style: isDestructive
-              ? FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626))
+              ? FilledButton.styleFrom(backgroundColor: AppTheme.overdueRed)
               : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(confirmLabel),

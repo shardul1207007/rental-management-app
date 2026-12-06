@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
@@ -117,7 +118,7 @@ class TenantDocumentsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(
                     Icons.receipt_long,
-                    color: Color(0xFF16A34A),
+                    color: AppTheme.paidGreen,
                   ),
                   title: Text(AppDateUtils.formatBillingMonth(b.billingMonth)),
                   subtitle: Text(

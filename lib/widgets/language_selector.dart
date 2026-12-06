@@ -29,10 +29,10 @@ class LanguageSelectorButton extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: AppTheme.primaryIndigo.withValues(alpha: 0.08),
+          color: AppTheme.creamWhite.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
+            color: AppTheme.creamHighlight.withValues(alpha: 0.34),
           ),
         ),
         child: Row(
@@ -41,7 +41,7 @@ class LanguageSelectorButton extends StatelessWidget {
             const Icon(
               Icons.translate_rounded,
               size: 16,
-              color: AppTheme.primaryIndigo,
+              color: AppTheme.creamWhite,
             ),
             const SizedBox(width: 4),
             Text(
@@ -49,7 +49,7 @@ class LanguageSelectorButton extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.primaryIndigo,
+                color: AppTheme.creamWhite,
               ),
             ),
           ],
@@ -121,13 +121,13 @@ class LanguagePillBar extends StatelessWidget {
         final (code, label) = entry;
         final isSelected = activeCode == code;
         final bg = isSelected
-            ? (onDark ? Colors.white : AppTheme.primaryIndigo)
+            ? (onDark ? AppTheme.creamWhite : AppTheme.primaryIndigo)
             : (onDark
-                ? Colors.white.withValues(alpha: 0.14)
-                : const Color(0xFFE2E8F0).withValues(alpha: 0.65));
+                ? AppTheme.creamWhite.withValues(alpha: 0.13)
+                : AppTheme.creamSubtle);
         final fg = isSelected
-            ? (onDark ? AppTheme.primaryIndigo : Colors.white)
-            : (onDark ? Colors.white : AppTheme.textPrimary);
+            ? (onDark ? AppTheme.primaryIndigo : AppTheme.creamWhite)
+            : (onDark ? AppTheme.creamWhite : AppTheme.textPrimary);
 
         return InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -145,7 +145,7 @@ class LanguagePillBar extends StatelessWidget {
                 color: isSelected
                     ? Colors.transparent
                     : (onDark
-                        ? Colors.white.withValues(alpha: 0.25)
+                        ? AppTheme.creamHighlight.withValues(alpha: 0.28)
                         : AppTheme.borderLight),
               ),
             ),

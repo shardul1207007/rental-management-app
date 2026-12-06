@@ -73,13 +73,17 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                         trailing: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
+                            color: AppTheme.creamWhite.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppTheme.creamHighlight
+                                  .withValues(alpha: 0.3),
+                            ),
                           ),
                           child: const Icon(
                             Icons.apartment_rounded,
                             size: 30,
-                            color: Colors.white,
+                            color: AppTheme.creamWhite,
                           ),
                         ),
                         bottom: const LanguagePillBar(onDark: true),
@@ -134,9 +138,10 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppTheme.creamSurface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderLight),
+                          boxShadow: AppTheme.softShadow(),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,13 +149,13 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppTheme.secondaryTeal
-                                    .withValues(alpha: 0.1),
+                                color: AppTheme.infoBg,
                                 borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppTheme.infoBorder),
                               ),
                               child: const Icon(
                                 Icons.verified_user_outlined,
-                                color: AppTheme.secondaryTeal,
+                                color: AppTheme.primaryIndigo,
                                 size: 20,
                               ),
                             ),

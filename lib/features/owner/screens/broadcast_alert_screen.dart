@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../models/models.dart';
 import '../../../widgets/loading_overlay.dart';
 
@@ -67,7 +68,7 @@ class _BroadcastAlertScreenState extends State<BroadcastAlertScreen> {
             children: [
               const Text(
                 'Sends a push notification and pins an alert banner at the top of every active tenant dashboard.',
-                style: TextStyle(color: Color(0xFF475569)),
+                style: TextStyle(color: AppTheme.textMuted),
               ),
               const SizedBox(height: 16),
               TextField(

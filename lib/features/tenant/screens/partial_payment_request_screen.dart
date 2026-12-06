@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/validators.dart';
@@ -88,7 +89,7 @@ class _PartialPaymentRequestScreenState
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                color: const Color(0xFFEFF6FF),
+                color: AppTheme.infoBg,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Text(

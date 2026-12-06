@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../models/models.dart';
 import '../../discovery/screens/vacancy_finder_screen.dart';
 import '../../owner/screens/owner_dashboard_screen.dart';
@@ -178,17 +179,7 @@ class _SplashLoadingView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0F172A),
-              Color(0xFF1E3A8A),
-              Color(0xFF1D4ED8),
-            ],
-          ),
-        ),
+        decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -196,23 +187,23 @@ class _SplashLoadingView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
+                  color: AppTheme.creamWhite.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: AppTheme.creamHighlight.withValues(alpha: 0.3),
                   ),
                 ),
                 child: const Icon(
                   Icons.apartment_rounded,
                   size: 46,
-                  color: Colors.white,
+                  color: AppTheme.creamWhite,
                 ),
               ),
               const SizedBox(height: 18),
               const Text(
                 'RentFlow',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppTheme.creamWhite,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
@@ -224,7 +215,8 @@ class _SplashLoadingView extends StatelessWidget {
                 height: 26,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.6,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(AppTheme.creamHighlight),
                 ),
               ),
             ],

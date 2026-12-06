@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 
 class LoadingOverlay extends StatelessWidget {
   const LoadingOverlay({
@@ -20,7 +21,7 @@ class LoadingOverlay extends StatelessWidget {
         if (isLoading)
           Positioned.fill(
             child: ColoredBox(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.42),
+              color: AppTheme.navyDeep.withValues(alpha: 0.50),
               child: Center(
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 160),
@@ -29,11 +30,12 @@ class LoadingOverlay extends StatelessWidget {
                     vertical: 22,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppTheme.creamSurface,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.borderLight),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.16),
+                        color: AppTheme.navyDeep.withValues(alpha: 0.22),
                         blurRadius: 24,
                         offset: const Offset(0, 10),
                       ),
@@ -54,7 +56,7 @@ class LoadingOverlay extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F172A),
+                            color: AppTheme.textPrimary,
                             fontSize: 13.5,
                           ),
                         ),

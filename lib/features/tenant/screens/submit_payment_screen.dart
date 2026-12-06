@@ -148,14 +148,15 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                     ? AppTheme.emeraldGradient
                     : AppTheme.heroGradient,
                 borderRadius: BorderRadius.circular(20),
+                boxShadow: AppTheme.softShadow(AppTheme.primaryIndigo),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     subtitleText,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
+                    style: const TextStyle(
+                      color: AppTheme.creamMuted,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -164,7 +165,7 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                   Text(
                     CurrencyFormatter.format(amountPayable),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.creamWhite,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                     ),
@@ -173,10 +174,10 @@ class _SubmitPaymentScreenState extends State<SubmitPaymentScreen> {
                       widget.bill!.lightBillStatus ==
                           LightBillStatus.awaitingReading) ...[
                     const SizedBox(height: 6),
-                    Text(
+                    const Text(
                       'Base rent payable now (electricity reading pending owner update).',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.82),
+                        color: AppTheme.creamHighlight,
                         fontSize: 12,
                       ),
                     ),

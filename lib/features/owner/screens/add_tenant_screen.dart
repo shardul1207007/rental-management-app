@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/services/storage_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/validators.dart';
 import '../../../models/models.dart';
@@ -396,10 +397,10 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                               margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
+                                color: AppTheme.warningBg,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: const Color(0xFFF59E0B),
+                                  color: AppTheme.warningBorder,
                                 ),
                               ),
                               child: Column(
@@ -409,7 +410,7 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                                     _otpErrorMessage!,
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      color: Color(0xFF92400E),
+                                      color: AppTheme.warningInk,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -536,13 +537,13 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: _isDepositAlreadyPaid
-                      ? const Color(0xFFF0FDF4)
-                      : const Color(0xFFF8FAFC),
+                      ? AppTheme.successBg
+                      : AppTheme.creamSubtle.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _isDepositAlreadyPaid
-                        ? const Color(0xFF86EFAC)
-                        : const Color(0xFFE2E8F0),
+                        ? AppTheme.successBorder
+                        : AppTheme.borderLight,
                   ),
                 ),
                 child: SwitchListTile(
@@ -558,8 +559,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       color: _isDepositAlreadyPaid
-                          ? const Color(0xFF166534)
-                          : const Color(0xFF64748B),
+                          ? AppTheme.successInk
+                          : AppTheme.textMuted,
                     ),
                   ),
                   value: _isDepositAlreadyPaid,
@@ -602,13 +603,13 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: _isDepositAlreadyPaid
-                      ? const Color(0xFFF0FDF4)
-                      : const Color(0xFFF8FAFC),
+                      ? AppTheme.successBg
+                      : AppTheme.creamSubtle.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _isDepositAlreadyPaid
-                        ? const Color(0xFF86EFAC)
-                        : const Color(0xFFE2E8F0),
+                        ? AppTheme.successBorder
+                        : AppTheme.borderLight,
                   ),
                 ),
                 child: SwitchListTile(
@@ -624,8 +625,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       color: _isDepositAlreadyPaid
-                          ? const Color(0xFF166534)
-                          : const Color(0xFF64748B),
+                          ? AppTheme.successInk
+                          : AppTheme.textMuted,
                     ),
                   ),
                   value: _isDepositAlreadyPaid,
@@ -662,13 +663,13 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: _isDepositAlreadyPaid
-                      ? const Color(0xFFF0FDF4)
-                      : const Color(0xFFF8FAFC),
+                      ? AppTheme.successBg
+                      : AppTheme.creamSubtle.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _isDepositAlreadyPaid
-                        ? const Color(0xFF86EFAC)
-                        : const Color(0xFFE2E8F0),
+                        ? AppTheme.successBorder
+                        : AppTheme.borderLight,
                   ),
                 ),
                 child: SwitchListTile(
@@ -684,8 +685,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       color: _isDepositAlreadyPaid
-                          ? const Color(0xFF166534)
-                          : const Color(0xFF64748B),
+                          ? AppTheme.successInk
+                          : AppTheme.textMuted,
                     ),
                   ),
                   value: _isDepositAlreadyPaid,

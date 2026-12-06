@@ -197,9 +197,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ),
         child: Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFFFFBEB),
+            color: AppTheme.warningBg,
             border: Border(
-              left: BorderSide(color: Color(0xFFD97706), width: 5),
+              left: BorderSide(color: AppTheme.pendingYellow, width: 5),
             ),
           ),
           padding: const EdgeInsets.all(14),
@@ -208,12 +208,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.14),
+                  color: AppTheme.pendingYellow.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.shield_outlined,
-                  color: Color(0xFFB45309),
+                  color: AppTheme.warningInk,
                   size: 22,
                 ),
               ),
@@ -248,7 +248,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFD97706),
+                  backgroundColor: AppTheme.pendingYellow,
+                  foregroundColor: AppTheme.creamWhite,
                   minimumSize: const Size(0, 36),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
@@ -298,7 +299,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             ),
             Text(
               '${widget.property.locality}, ${widget.property.city}',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              style: const TextStyle(fontSize: 12, color: AppTheme.creamMuted),
             ),
           ],
         ),
@@ -474,12 +475,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     const SizedBox(height: 14),
                     if (_inquiriesError != null) ...[
                       Card(
-                        color: const Color(0xFFFEE2E2),
+                        color: AppTheme.dangerBg,
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
                             'Unable to check visit requests: $_inquiriesError',
-                            style: const TextStyle(color: Color(0xFF991B1B)),
+                            style: const TextStyle(color: AppTheme.dangerInk),
                           ),
                         ),
                       ),
@@ -604,12 +605,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Card(
-                            color: const Color(0xFFFEE2E2),
+                            color: AppTheme.dangerBg,
                             child: Padding(
                               padding: const EdgeInsets.all(12),
                               child: Text(
                                 'Error loading monthly bills: ${billsSnap.error}',
-                                style: const TextStyle(color: Color(0xFF991B1B)),
+                                style: const TextStyle(color: AppTheme.dangerInk),
                               ),
                             ),
                           ),
@@ -751,9 +752,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: AppTheme.warningBg,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFF59E0B)),
+                    border: Border.all(color: AppTheme.warningBorder),
                   ),
                   child: Row(
                     children: [
@@ -762,7 +763,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                           'Found ${orphanedBills.length} leftover bill(s) from previously deleted room(s).',
                           style: const TextStyle(
                             fontSize: 12.5,
-                            color: Color(0xFF92400E),
+                            color: AppTheme.warningInk,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -854,7 +855,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                                       fontWeight: FontWeight.w600,
                                       color: overdue > 0
                                           ? AppTheme.overdueRed
-                                          : const Color(0xFF475569),
+                                          : AppTheme.textMuted,
                                     ),
                                   ),
                                 ],
@@ -1402,8 +1403,11 @@ class _OwnerCollectionHero extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: AppTheme.creamWhite.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppTheme.creamHighlight.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1411,13 +1415,13 @@ class _OwnerCollectionHero extends StatelessWidget {
                     const Icon(
                       Icons.calendar_month_rounded,
                       size: 13,
-                      color: Colors.white,
+                      color: AppTheme.creamHighlight,
                     ),
                     const SizedBox(width: 5),
                     Text(
                       billingMonthLabel,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppTheme.creamWhite,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1430,13 +1434,13 @@ class _OwnerCollectionHero extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
+                  color: AppTheme.creamWhite.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '$occupied / $totalUnits Occupied',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppTheme.creamWhite,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1454,8 +1458,8 @@ class _OwnerCollectionHero extends StatelessWidget {
                   children: [
                     Text(
                       'Monthly Collection ($pct%)',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
+                      style: const TextStyle(
+                        color: AppTheme.creamMuted,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1464,7 +1468,7 @@ class _OwnerCollectionHero extends StatelessWidget {
                     Text(
                       CurrencyFormatter.format(collected),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppTheme.creamWhite,
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -1476,10 +1480,10 @@ class _OwnerCollectionHero extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
+                  const Text(
                     'Remaining Due',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
+                      color: AppTheme.creamMuted,
                       fontSize: 11.5,
                     ),
                   ),
@@ -1488,7 +1492,7 @@ class _OwnerCollectionHero extends StatelessWidget {
                     CurrencyFormatter.format(pending),
                     style: TextStyle(
                       color: pending > 0
-                          ? const Color(0xFFFDE68A)
+                          ? AppTheme.creamHighlight
                           : const Color(0xFFA7F3D0),
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -1504,8 +1508,10 @@ class _OwnerCollectionHero extends StatelessWidget {
             child: LinearProgressIndicator(
               value: collectionRate,
               minHeight: 7,
-              backgroundColor: Colors.white.withValues(alpha: 0.18),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF34D399)),
+              backgroundColor: AppTheme.creamWhite.withValues(alpha: 0.16),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppTheme.creamHighlight,
+              ),
             ),
           ),
         ],
@@ -1682,7 +1688,7 @@ class _QuickActionsBar extends StatelessWidget {
           _QuickChip(
             icon: Icons.campaign_rounded,
             label: l10n.broadcastAlert,
-            color: const Color(0xFFD97706),
+            color: AppTheme.pendingYellow,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => BroadcastAlertScreen(property: property),
@@ -1702,7 +1708,7 @@ class _QuickActionsBar extends StatelessWidget {
           _QuickChip(
             icon: Icons.schedule_send_rounded,
             label: l10n.tr('partial_requests'),
-            color: const Color(0xFFEA580C),
+            color: AppTheme.primaryBright,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => PartialRequestsScreen(property: property),
@@ -1726,7 +1732,7 @@ class _QuickActionsBar extends StatelessWidget {
           _QuickChip(
             icon: Icons.build_circle_rounded,
             label: l10n.tr('issues_complaints'),
-            color: const Color(0xFFDC2626),
+            color: AppTheme.overdueRed,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => IssuesManagerScreen(property: property),
@@ -1736,7 +1742,7 @@ class _QuickActionsBar extends StatelessWidget {
           _QuickChip(
             icon: Icons.table_chart_rounded,
             label: l10n.tr('reports_archive'),
-            color: const Color(0xFF16A34A),
+            color: AppTheme.paidGreen,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ReportsArchiveScreen(
@@ -1777,7 +1783,7 @@ class _QuickChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.creamSurface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: badgeCount > 0 ? color : AppTheme.borderLight,
@@ -1819,7 +1825,7 @@ class _QuickChip extends StatelessWidget {
                   child: Text(
                     '$badgeCount',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.creamWhite,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1853,7 +1859,7 @@ class _InquiryBellButton extends StatelessWidget {
             count > 0
                 ? Icons.notifications_active_rounded
                 : Icons.notifications_outlined,
-            color: count > 0 ? AppTheme.primaryIndigo : AppTheme.textPrimary,
+            color: count > 0 ? AppTheme.creamHighlight : AppTheme.creamWhite,
           ),
           tooltip: 'Visit Requests & Inbox',
           onPressed: onTap,
@@ -1869,13 +1875,13 @@ class _InquiryBellButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.overdueRed,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: AppTheme.primaryIndigo, width: 1.5),
                 ),
                 child: Text(
                   count > 99 ? '99+' : '$count',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppTheme.creamWhite,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1907,7 +1913,7 @@ class _VisitInquiryAlertCard extends StatelessWidget {
         onTap: onOpenInbox,
         child: Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFF0FDFA),
+            color: AppTheme.infoBg,
             border: Border(
               left: BorderSide(color: AppTheme.secondaryTeal, width: 5),
             ),
@@ -2028,7 +2034,7 @@ class _FilterPill extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? AppTheme.primaryIndigo : Colors.white,
+            color: selected ? AppTheme.primaryIndigo : AppTheme.creamSurface,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? AppTheme.primaryIndigo : AppTheme.borderLight,
@@ -2039,7 +2045,7 @@ class _FilterPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppTheme.textPrimary,
+              color: selected ? AppTheme.creamWhite : AppTheme.textPrimary,
             ),
           ),
         ),
@@ -2078,7 +2084,7 @@ class _RoomGridCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.creamSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: accentColor.withValues(alpha: 0.45), width: 1.3),
         boxShadow: AppTheme.softShadow(accentColor),
@@ -2123,7 +2129,7 @@ class _RoomGridCard extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: AppTheme.creamSubtle,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -2140,7 +2146,7 @@ class _RoomGridCard extends StatelessWidget {
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   size: 18,
-                                  color: Color(0xFFDC2626),
+                                  color: AppTheme.overdueRed,
                                 ),
                                 padding: const EdgeInsets.only(left: 4),
                                 constraints: const BoxConstraints(),
@@ -2230,7 +2236,7 @@ class _RoomGridCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: AppTheme.creamSubtle.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: AppTheme.borderLight),
                           ),

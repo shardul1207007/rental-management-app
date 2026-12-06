@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
 import '../../../widgets/empty_state.dart';
@@ -73,7 +74,7 @@ class IssuesManagerScreen extends StatelessWidget {
                         '${issue.issueCategory?.label ?? 'General'} • ${issue.tenantName ?? ''} • ${AppDateUtils.formatDateTime(issue.createdAt)}',
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF64748B),
+                          color: AppTheme.textMuted,
                         ),
                       ),
                       const SizedBox(height: 6),

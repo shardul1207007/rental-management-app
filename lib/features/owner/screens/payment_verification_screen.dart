@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
@@ -115,7 +116,7 @@ class _PaymentVerificationScreenState extends State<PaymentVerificationScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: AppTheme.overdueRed,
             ),
             onPressed: () => Navigator.of(ctx).pop(reasonCtrl.text.trim()),
             child: const Text('Reject'),
@@ -252,8 +253,8 @@ class _PaymentVerificationScreenState extends State<PaymentVerificationScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
-                      side: const BorderSide(color: Color(0xFFDC2626)),
+                      foregroundColor: AppTheme.overdueRed,
+                      side: const BorderSide(color: AppTheme.overdueRed),
                     ),
                     icon: const Icon(Icons.close),
                     label: const Text('Reject'),
@@ -265,7 +266,7 @@ class _PaymentVerificationScreenState extends State<PaymentVerificationScreen> {
                   flex: 2,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
+                      backgroundColor: AppTheme.paidGreen,
                     ),
                     icon: const Icon(Icons.check_circle_outline),
                     label: const Text('Approve & Mark Paid'),

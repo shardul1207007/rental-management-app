@@ -39,7 +39,7 @@ class AppHeroCard extends StatelessWidget {
               height: 132,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
+                color: AppTheme.creamWhite.withValues(alpha: 0.08),
               ),
             ),
           ),
@@ -51,7 +51,7 @@ class AppHeroCard extends StatelessWidget {
               height: 96,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.05),
+                color: AppTheme.creamHighlight.withValues(alpha: 0.07),
               ),
             ),
           ),
@@ -74,16 +74,20 @@ class AppHeroCard extends StatelessWidget {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
+                                color: AppTheme.creamWhite.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: AppTheme.creamHighlight
+                                      .withValues(alpha: 0.28),
+                                ),
                               ),
                               child: Text(
                                 eyebrow!,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppTheme.creamHighlight,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.3,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
                             ),
@@ -92,7 +96,7 @@ class AppHeroCard extends StatelessWidget {
                           Text(
                             title,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppTheme.creamWhite,
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
@@ -102,8 +106,8 @@ class AppHeroCard extends StatelessWidget {
                             const SizedBox(height: 5),
                             Text(
                               subtitle!,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.84),
+                              style: const TextStyle(
+                                color: AppTheme.creamMuted,
                                 fontSize: 13,
                                 height: 1.35,
                               ),
@@ -150,14 +154,14 @@ class HeroMetricPill extends StatelessWidget {
     final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.13),
+        color: AppTheme.creamWhite.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        border: Border.all(color: AppTheme.creamHighlight.withValues(alpha: 0.24)),
       ),
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 17),
+            Icon(icon, color: AppTheme.creamHighlight, size: 17),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -168,8 +172,8 @@ class HeroMetricPill extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.78),
+                  style: const TextStyle(
+                    color: AppTheme.creamMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -180,7 +184,7 @@ class HeroMetricPill extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppTheme.creamWhite,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -192,7 +196,7 @@ class HeroMetricPill extends StatelessWidget {
             Icon(
               Icons.chevron_right_rounded,
               size: 16,
-              color: Colors.white.withValues(alpha: 0.75),
+              color: AppTheme.creamHighlight.withValues(alpha: 0.85),
             ),
         ],
       ),

@@ -5,6 +5,7 @@ import '../../../core/services/billing_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/services/pdf_generator.dart';
 import '../../../core/services/storage_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../models/models.dart';
 import '../../../widgets/confirm_dialog.dart';
@@ -202,7 +203,7 @@ class _VacateSettlementScreenState extends State<VacateSettlementScreen> {
             ),
             const SizedBox(height: 16),
             Card(
-              color: const Color(0xFFF8FAFC),
+              color: AppTheme.creamSubtle.withValues(alpha: 0.65),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -223,8 +224,8 @@ class _VacateSettlementScreenState extends State<VacateSettlementScreen> {
                       CurrencyFormatter.format(calc.refundableDeposit.abs()),
                       bold: true,
                       color: calc.refundableDeposit >= 0
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFFDC2626),
+                          ? AppTheme.paidGreen
+                          : AppTheme.overdueRed,
                     ),
                   ],
                 ),
@@ -233,7 +234,7 @@ class _VacateSettlementScreenState extends State<VacateSettlementScreen> {
             const SizedBox(height: 20),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFDC2626),
+                backgroundColor: AppTheme.overdueRed,
               ),
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: const Text('Confirm Move-Out, Archive PDF & Vacate'),

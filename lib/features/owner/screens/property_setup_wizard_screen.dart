@@ -604,7 +604,7 @@ class _PropertySetupWizardScreenState extends State<PropertySetupWizardScreen> {
                         decoration: BoxDecoration(
                           color: active
                               ? accent.withValues(alpha: 0.12)
-                              : const Color(0xFFF1F5F9),
+                              : AppTheme.creamSubtle,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -641,7 +641,7 @@ class _PropertySetupWizardScreenState extends State<PropertySetupWizardScreen> {
       children: [
         Text(
           'Customize room numbers, monthly rent, and security deposit (${_unitDrafts.length} units):',
-          style: const TextStyle(color: Color(0xFF475569)),
+          style: const TextStyle(color: AppTheme.textMuted),
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < _unitDrafts.length; i++) ...[

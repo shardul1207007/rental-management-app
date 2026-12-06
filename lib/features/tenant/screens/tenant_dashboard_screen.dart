@@ -5,6 +5,7 @@ import '../../../core/constants/enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/billing_service.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
@@ -48,7 +49,7 @@ class TenantDashboardScreen extends StatelessWidget {
             ),
             Text(
               'Unit ${tenancy.roomNumber} • ${tenancy.roomCategory.value}',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              style: const TextStyle(fontSize: 12, color: AppTheme.creamMuted),
             ),
           ],
         ),
@@ -152,15 +153,15 @@ class TenantDashboardScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDBEAFE),
+                            color: AppTheme.infoBg,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFF2563EB)),
+                            border: Border.all(color: AppTheme.infoBorder),
                           ),
                           child: Text(
                             '1-Month Vacate Notice Active — Expected Vacate Date: ${AppDateUtils.formatDate(tenancy.expectedVacateDate)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E40AF),
+                              color: AppTheme.infoInk,
                             ),
                           ),
                         ),
@@ -264,10 +265,10 @@ class _TenantBillCard extends StatelessWidget {
                 StatusBadge(
                   label: bill.status.value.toUpperCase(),
                   color: bill.isPaid
-                      ? const Color(0xFF16A34A)
+                      ? AppTheme.paidGreen
                       : (overdueDays > 0
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF1E3A8A)),
+                          ? AppTheme.overdueRed
+                          : AppTheme.primaryIndigo),
                 ),
               ],
             ),
@@ -277,14 +278,14 @@ class _TenantBillCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
+                  color: AppTheme.dangerBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFDC2626)),
+                  border: Border.all(color: AppTheme.overdueRed),
                 ),
                 child: Text(
                   'Overdue by $overdueDays Days',
                   style: const TextStyle(
-                    color: Color(0xFFB91C1C),
+                    color: AppTheme.dangerInk,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -297,13 +298,14 @@ class _TenantBillCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppTheme.warningBg,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.warningBorder),
                 ),
                 child: Text(
                   'Payment Rejected: ${bill.rejectionReason}',
                   style: const TextStyle(
-                    color: Color(0xFF92400E),
+                    color: AppTheme.warningInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -313,9 +315,9 @@ class _TenantBillCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppTheme.creamSubtle.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppTheme.borderLight),
               ),
               child: Column(
                 children: [
@@ -339,13 +341,13 @@ class _TenantBillCard extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: bill.balancePending > 0
-                    ? const Color(0xFFFEF2F2)
-                    : const Color(0xFFF0FDF4),
+                    ? AppTheme.dangerBg
+                    : AppTheme.successBg,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: bill.balancePending > 0
-                      ? const Color(0xFFFECACA)
-                      : const Color(0xFFBBF7D0),
+                      ? AppTheme.dangerBorder
+                      : AppTheme.successBorder,
                 ),
               ),
               child: Column(
@@ -363,8 +365,8 @@ class _TenantBillCard extends StatelessWidget {
                     CurrencyFormatter.format(bill.balancePending),
                     bold: true,
                     valColor: bill.balancePending > 0
-                        ? const Color(0xFFDC2626)
-                        : const Color(0xFF16A34A),
+                        ? AppTheme.overdueRed
+                        : AppTheme.paidGreen,
                   ),
                   const SizedBox(height: 2),
                   _line(
@@ -383,16 +385,16 @@ class _TenantBillCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: AppTheme.infoBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: AppTheme.infoBorder),
                 ),
                 child: const Row(
                   children: [
                     Icon(
                       Icons.electric_meter_outlined,
                       size: 18,
-                      color: Color(0xFF1D4ED8),
+                      color: AppTheme.primaryBright,
                     ),
                     SizedBox(width: 8),
                     Expanded(
@@ -401,7 +403,7 @@ class _TenantBillCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E3A8A),
+                          color: AppTheme.infoInk,
                         ),
                       ),
                     ),
@@ -430,22 +432,22 @@ class _TenantBillCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppTheme.warningBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFF59E0B)),
+                  border: Border.all(color: AppTheme.warningBorder),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.hourglass_top_rounded,
-                        size: 18, color: Color(0xFFB45309)),
+                        size: 18, color: AppTheme.pendingYellow),
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Rent Payment Under Owner Verification',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF92400E),
+                          color: AppTheme.warningInk,
                         ),
                       ),
                     ),
@@ -456,22 +458,22 @@ class _TenantBillCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: AppTheme.successBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: AppTheme.successBorder),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.check_circle_rounded,
-                        size: 18, color: Color(0xFF16A34A)),
+                        size: 18, color: AppTheme.paidGreen),
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Monthly Rent Paid & Verified',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF166534),
+                          color: AppTheme.successInk,
                         ),
                       ),
                     ),
@@ -510,7 +512,7 @@ class _TenantBillCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: Text(k, style: const TextStyle(color: Color(0xFF475569))),
+            child: Text(k, style: const TextStyle(color: AppTheme.textMuted)),
           ),
           const SizedBox(width: 8),
           Text(
@@ -518,7 +520,7 @@ class _TenantBillCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               fontSize: bold ? 16 : 13.5,
-              color: valColor ?? const Color(0xFF0F172A),
+              color: valColor ?? AppTheme.textPrimary,
             ),
           ),
         ],
@@ -542,8 +544,9 @@ class _PaymentJourneyBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        gradient: AppTheme.heroGradient,
         borderRadius: BorderRadius.circular(18),
+        boxShadow: AppTheme.softShadow(AppTheme.primaryIndigo),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +554,7 @@ class _PaymentJourneyBanner extends StatelessWidget {
           const Text(
             'How Your Payments Work',
             style: TextStyle(
-              color: Colors.white,
+              color: AppTheme.creamWhite,
               fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
@@ -568,11 +571,11 @@ class _PaymentJourneyBanner extends StatelessWidget {
                   done: depositDone,
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Icon(
                   Icons.arrow_forward_rounded,
-                  color: Colors.white54,
+                  color: AppTheme.creamHighlight.withValues(alpha: 0.75),
                   size: 16,
                 ),
               ),
@@ -615,17 +618,17 @@ class _StepPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = done
-        ? const Color(0xFF34D399)
-        : (active ? const Color(0xFFFDE68A) : Colors.white70);
+        ? const Color(0xFF6EE7B7)
+        : (active ? AppTheme.creamHighlight : AppTheme.creamMuted);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: AppTheme.creamWhite.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: active
-              ? color.withValues(alpha: 0.7)
-              : Colors.white.withValues(alpha: 0.14),
+              ? color.withValues(alpha: 0.75)
+              : AppTheme.creamHighlight.withValues(alpha: 0.18),
         ),
       ),
       child: Column(
@@ -634,7 +637,7 @@ class _StepPill extends StatelessWidget {
           Text(
             step,
             style: const TextStyle(
-              color: Colors.white60,
+              color: AppTheme.creamMuted,
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
@@ -643,7 +646,7 @@ class _StepPill extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppTheme.creamWhite,
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
             ),
@@ -688,13 +691,13 @@ class _UpcomingFirstRentCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                 ),
                 StatusBadge(
                   label: waitingDeposit ? 'After Deposit' : 'In $daysLeft Days',
-                  color: const Color(0xFF1E3A8A),
+                  color: AppTheme.primaryIndigo,
                 ),
               ],
             ),
@@ -702,9 +705,9 @@ class _UpcomingFirstRentCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppTheme.creamSubtle.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppTheme.borderLight),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,7 +718,7 @@ class _UpcomingFirstRentCard extends StatelessWidget {
                         : 'Security Deposit is paid! No rent is overdue right now. Your Monthly Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Electricity Light Bill opens after 30 days on ${AppDateUtils.formatDate(unlockDate)} (overdue notice starts only from the next day if unpaid).',
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Color(0xFF475569),
+                      color: AppTheme.textMuted,
                       height: 1.4,
                     ),
                   ),
@@ -750,12 +753,13 @@ class _TenantDepositCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                  color: AppTheme.successBg,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.successBorder),
                 ),
                 child: const Icon(
                   Icons.shield_rounded,
-                  color: Color(0xFF16A34A),
+                  color: AppTheme.paidGreen,
                   size: 20,
                 ),
               ),
@@ -769,21 +773,21 @@ class _TenantDepositCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
-                        color: Color(0xFF0F172A),
+                        color: AppTheme.textPrimary,
                       ),
                     ),
                     Text(
                       '${CurrencyFormatter.format(tenancy.agreedSecurityDeposit)} verified & held',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF16A34A),
+                        color: AppTheme.paidGreen,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              const StatusBadge(label: 'PAID', color: Color(0xFF16A34A)),
+              const StatusBadge(label: 'PAID', color: AppTheme.paidGreen),
             ],
           ),
         ),
@@ -796,8 +800,8 @@ class _TenantDepositCard extends StatelessWidget {
           border: Border(
             left: BorderSide(
               color: isPending
-                  ? const Color(0xFFD97706)
-                  : const Color(0xFF0F766E),
+                  ? AppTheme.pendingYellow
+                  : AppTheme.secondaryTeal,
               width: 5,
             ),
           ),
@@ -814,17 +818,17 @@ class _TenantDepositCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                 ),
                 StatusBadge(
                   label: tenancy.depositStatus.label.toUpperCase(),
                   color: isPending
-                      ? const Color(0xFFD97706)
+                      ? AppTheme.pendingYellow
                       : (isRejected
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF0F766E)),
+                          ? AppTheme.overdueRed
+                          : AppTheme.secondaryTeal),
                 ),
               ],
             ),
@@ -834,7 +838,7 @@ class _TenantDepositCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF0F766E),
+                color: AppTheme.secondaryTeal,
               ),
             ),
             if (isRejected && tenancy.depositRejectionReason != null) ...[
@@ -843,13 +847,14 @@ class _TenantDepositCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppTheme.warningBg,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.warningBorder),
                 ),
                 child: Text(
                   'Rejected: ${tenancy.depositRejectionReason}',
                   style: const TextStyle(
-                    color: Color(0xFF92400E),
+                    color: AppTheme.warningInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -860,22 +865,22 @@ class _TenantDepositCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppTheme.warningBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFF59E0B)),
+                  border: Border.all(color: AppTheme.warningBorder),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.hourglass_top_rounded,
-                        size: 18, color: Color(0xFFB45309)),
+                        size: 18, color: AppTheme.pendingYellow),
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         'Deposit Payment Under Owner Verification',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF92400E),
+                          color: AppTheme.warningInk,
                         ),
                       ),
                     ),
@@ -885,7 +890,7 @@ class _TenantDepositCard extends StatelessWidget {
             else
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F766E),
+                  backgroundColor: AppTheme.secondaryTeal,
                 ),
                 icon: const Icon(Icons.shield_outlined),
                 label: Text(
@@ -916,15 +921,15 @@ class _LatestPartialRequestStatusCard extends StatelessWidget {
       PartialRequestStatus.approved ||
       PartialRequestStatus.modifiedApproved =>
         (
-          const Color(0xFF16A34A),
+          AppTheme.paidGreen,
           Icons.check_circle_rounded,
         ),
       PartialRequestStatus.declined => (
-          const Color(0xFFDC2626),
+          AppTheme.overdueRed,
           Icons.cancel_rounded,
         ),
       PartialRequestStatus.pending => (
-          const Color(0xFFD97706),
+          AppTheme.pendingYellow,
           Icons.schedule_rounded,
         ),
     };
@@ -980,13 +985,13 @@ class _TenantQuickMenuGrid extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
+            color: AppTheme.textPrimary,
           ),
         ),
         const SizedBox(height: 10),
         _TenantServiceTile(
           icon: Icons.build_circle_outlined,
-          accentColor: const Color(0xFFD97706),
+          accentColor: AppTheme.pendingYellow,
           title: l10n.raiseIssue,
           subtitle: 'Report maintenance, water, or electrical issues',
           onTap: () => Navigator.of(context).push(
@@ -998,7 +1003,7 @@ class _TenantQuickMenuGrid extends StatelessWidget {
         const SizedBox(height: 10),
         _TenantServiceTile(
           icon: Icons.folder_shared_outlined,
-          accentColor: const Color(0xFF1E3A8A),
+          accentColor: AppTheme.primaryIndigo,
           title: l10n.myDocuments,
           subtitle: 'View rental agreement, ID proof & paid receipts',
           onTap: () => Navigator.of(context).push(
@@ -1014,7 +1019,7 @@ class _TenantQuickMenuGrid extends StatelessWidget {
           const SizedBox(height: 10),
           _TenantServiceTile(
             icon: Icons.event_busy_outlined,
-            accentColor: const Color(0xFF2563EB),
+            accentColor: AppTheme.primaryBright,
             title: l10n.submitVacateNotice,
             subtitle: 'Notify owner 30 days in advance before move-out',
             onTap: () => Navigator.of(context).push(
@@ -1072,7 +1077,7 @@ class _TenantServiceTile extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14.5,
-                        color: Color(0xFF0F172A),
+                        color: AppTheme.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1080,7 +1085,7 @@ class _TenantServiceTile extends StatelessWidget {
                       subtitle,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF64748B),
+                        color: AppTheme.textMuted,
                       ),
                     ),
                   ],

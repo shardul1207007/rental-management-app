@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../models/models.dart';
 import '../../../widgets/confirm_dialog.dart';
@@ -87,13 +88,13 @@ class _VacateNoticeScreenState extends State<VacateNoticeScreen> {
                         'Expected Vacate Date: ${AppDateUtils.formatDate(expectedDate)}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
+                          color: AppTheme.primaryIndigo,
                         ),
                       ),
                       const SizedBox(height: 8),
                       const Text(
                         'Once submitted, the owner will finalize your deposit settlement on move-out after inspecting the room against your move-in photos.',
-                        style: TextStyle(color: Color(0xFF64748B)),
+                        style: TextStyle(color: AppTheme.textMuted),
                       ),
                     ],
                   ),
