@@ -54,6 +54,7 @@ void main() {
         fullAddress: 'Plot 12, Paud Road',
         residentialElectricityRate: 9.5,
         commercialElectricityRate: 13.0,
+        defaultRentGraceDaysAfterDeposit: 7,
         activeCategories: const [RoomCategory.oneBhk, RoomCategory.shop],
         createdAt: now,
         updatedAt: now,
@@ -61,6 +62,7 @@ void main() {
       final parsedProp = Property.fromMap(prop.toMap(), docId: 'p1');
       expect(parsedProp.rateForCategory(RoomCategory.shop), 13.0);
       expect(parsedProp.rateForCategory(RoomCategory.oneBhk), 9.5);
+      expect(parsedProp.defaultRentGraceDaysAfterDeposit, 7);
 
       final shopRoom = Room(
         id: 'r1',
@@ -99,6 +101,7 @@ void main() {
         agreementExpiryDate: DateTime(2027, 11, 3),
         agreedMonthlyRent: 24000,
         agreedSecurityDeposit: 50000,
+        firstRentGraceDays: 6,
         depositStatus: DepositPaymentStatus.pendingApproval,
         depositPaymentMode: PaymentMode.upi,
         depositPaymentNote: 'UTR998877',
@@ -112,6 +115,7 @@ void main() {
       expect(parsedTenancy.depositStatus, DepositPaymentStatus.pendingApproval);
       expect(parsedTenancy.depositPaymentMode, PaymentMode.upi);
       expect(parsedTenancy.depositBalancePending, 50000);
+      expect(parsedTenancy.firstRentGraceDays, 6);
       expect(parsedTenancy.hasMovedIn, isFalse);
 
       final stayDate = DateTime(2026, 12, 6);

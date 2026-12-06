@@ -24,6 +24,7 @@ class _PropertySettingsScreenState extends State<PropertySettingsScreen> {
   late bool _showPhonePublicly;
   late TextEditingController _resRateCtrl;
   late TextEditingController _comRateCtrl;
+  late TextEditingController _graceDaysCtrl;
   bool _isSaving = false;
 
   @override
@@ -37,21 +38,34 @@ class _PropertySettingsScreenState extends State<PropertySettingsScreen> {
     _comRateCtrl = TextEditingController(
       text: widget.property.commercialElectricityRate.toStringAsFixed(2),
     );
+    _graceDaysCtrl = TextEditingController(
+      text: '${widget.property.defaultRentGraceDaysAfterDeposit}',
+    );
   }
 
   @override
   void dispose() {
     _resRateCtrl.dispose();
     _comRateCtrl.dispose();
+    _graceDaysCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _saveSettings() async {
     final res = double.tryParse(_resRateCtrl.text.trim());
     final com = double.tryParse(_comRateCtrl.text.trim());
-    if (res == null || res <= 0 || com == null || com <= 0) {
+    final graceDays = int.tryParse(_graceDaysCtrl.text.trim());
+    if (res == null ||
+        res <= 0 ||
+        com == null ||
+        com <= 0 ||
+        graceDays == null ||
+        graceDays < 0 ||
+        graceDays > 30) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter valid electricity rates')),
+        const SnackBar(
+          content: Text('Enter valid electricity rates and 0–30 rent window days'),
+        ),
       );
       return;
     }
@@ -64,6 +78,7 @@ class _PropertySettingsScreenState extends State<PropertySettingsScreen> {
             showOwnerPhonePublicly: _showPhonePublicly,
             residentialRate: res,
             commercialRate: com,
+            defaultRentGraceDaysAfterDeposit: graceDays,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -127,6 +142,16 @@ class _PropertySettingsScreenState extends State<PropertySettingsScreen> {
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Commercial Shop Electricity Rate (₹ / unit)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _graceDaysCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Rent Due Window After Deposit (Days)',
+                helperText:
+                    'Number of days a tenant gets to pay 1st month rent after paying security deposit (default: 5 days).',
               ),
             ),
             const SizedBox(height: 22),

@@ -103,8 +103,8 @@ void main() {
       expect(bill.overdueDays(DateTime(2026, 12, 12)), 2);
     });
 
-    test('unlocks 1st rent on official Move-In Day after deposit and next rent after 30 days', () {
-      final bookingDate = DateTime(2026, 12, 6);
+    test('unlocks month rent right after deposit with owner-configurable day limit (default 5 days)', () {
+      final depositDay = DateTime(2026, 12, 6);
       final bookedTenancy = Tenancy(
         id: 't_movein',
         propertyId: 'p1',
@@ -117,60 +117,45 @@ void main() {
         nativeAddress: 'Pune',
         emergencyContactName: 'Ravi',
         emergencyContactPhone: '+919876543211',
-        agreementStartDate: bookingDate,
+        agreementStartDate: depositDay,
         agreementExpiryDate: DateTime(2027, 11, 6),
         rentDueDay: 5,
+        firstRentGraceDays: 5,
         agreedMonthlyRent: 8000,
         agreedSecurityDeposit: 16000,
-        createdAt: bookingDate,
-        updatedAt: bookingDate,
+        createdAt: depositDay,
+        updatedAt: depositDay,
       );
 
-      // Step 1: Before deposit is paid, first rent is locked
+      // Step 1: Before deposit is paid, monthly rent is locked
       expect(bookedTenancy.isWaitingForDeposit, isTrue);
-      expect(bookedTenancy.hasFirstRentUnlocked(bookingDate), isFalse);
+      expect(bookedTenancy.hasFirstRentUnlocked(depositDay), isFalse);
 
-      // Step 2: Deposit verified Dec 6, tenant arrives 3 days later (Dec 9)
-      final depositPaidNotMovedIn = bookedTenancy.copyWith(
+      // Step 2: Deposit verified Dec 6 => Month rent opens immediately with 5-day due limit (Dec 11)
+      final paidDeposit = bookedTenancy.copyWith(
         depositStatus: DepositPaymentStatus.paid,
         depositPaidAmount: 16000,
-        depositVerifiedAt: bookingDate,
+        depositVerifiedAt: depositDay,
       );
-      expect(depositPaidNotMovedIn.isWaitingForDeposit, isFalse);
-      expect(depositPaidNotMovedIn.isWaitingForMoveIn, isTrue);
-      expect(depositPaidNotMovedIn.hasFirstRentUnlocked(DateTime(2026, 12, 8)), isFalse);
+      expect(paidDeposit.isWaitingForDeposit, isFalse);
+      expect(paidDeposit.hasFirstRentUnlocked(depositDay), isTrue);
 
-      // Step 3: Tenant officially moves in on Dec 9 => Day 1 staying = 1st Month Rent
-      final moveInDay = DateTime(2026, 12, 9);
-      final movedInTenancy = depositPaidNotMovedIn.copyWith(moveInDate: moveInDay);
-      expect(movedInTenancy.hasMovedIn, isTrue);
-      expect(movedInTenancy.hasFirstRentUnlocked(DateTime(2026, 12, 8)), isFalse);
-      expect(movedInTenancy.hasFirstRentUnlocked(moveInDay), isTrue);
-      expect(movedInTenancy.currentCycleIndex(moveInDay), 0);
-      expect(movedInTenancy.currentCycleBillId(moveInDay), 't_movein_2026-12');
+      final decDue = paidDeposit.dueDateForBillingMonth(2026, 12);
+      expect(AppDateUtils.dateOnly(decDue), DateTime(2026, 12, 11));
+      expect(AppDateUtils.daysOverdue(decDue, DateTime(2026, 12, 6)), 0);
+      expect(AppDateUtils.daysOverdue(decDue, DateTime(2026, 12, 11)), 0);
+      expect(AppDateUtils.daysOverdue(decDue, DateTime(2026, 12, 12)), 1);
 
-      final firstDue = movedInTenancy.currentCycleDueDate(moveInDay)!;
-      expect(AppDateUtils.dateOnly(firstDue), moveInDay);
-      expect(AppDateUtils.daysOverdue(firstDue, moveInDay), 0);
-      expect(AppDateUtils.daysOverdue(firstDue, DateTime(2026, 12, 10)), 1);
+      // Next month uses rentDueDay (5th of Jan)
+      final janDue = paidDeposit.dueDateForBillingMonth(2027, 1);
+      expect(AppDateUtils.dateOnly(janDue), DateTime(2027, 1, 5));
 
-      // Days 1..29 after move-in (including Jan 1) stay in Cycle 0 (no premature Jan bill)
-      expect(movedInTenancy.currentCycleIndex(DateTime(2027, 1, 1)), 0);
-      expect(movedInTenancy.currentCycleBillId(DateTime(2027, 1, 1)), 't_movein_2026-12');
-      expect(movedInTenancy.nextRentUnlockDate(moveInDay), DateTime(2027, 1, 8));
-
-      // Step 4: After 30 days (Jan 8), Cycle 1 (next rent) opens
-      final nextCycleDay = DateTime(2027, 1, 8);
-      expect(movedInTenancy.currentCycleIndex(nextCycleDay), 1);
-      expect(movedInTenancy.currentCycleBillId(nextCycleDay), 't_movein_2027-01');
-      final secondDue = movedInTenancy.currentCycleDueDate(nextCycleDay)!;
-      expect(AppDateUtils.daysOverdue(secondDue, nextCycleDay), 0);
-      expect(AppDateUtils.daysOverdue(secondDue, DateTime(2027, 1, 9)), 1);
-
-      // Edge case: Jan 1 move-in + 30 days = Jan 31 (same calendar month gets unique cycle ID)
-      final janOneTenancy = movedInTenancy.copyWith(moveInDate: DateTime(2027, 1, 1));
-      expect(janOneTenancy.currentCycleBillId(DateTime(2027, 1, 1)), 't_movein_2027-01');
-      expect(janOneTenancy.currentCycleBillId(DateTime(2027, 1, 31)), 't_movein_2027-01_c2');
+      // Step 3: Custom owner day limit (e.g. 8 days after deposit => Dec 14)
+      final customGrace = paidDeposit.copyWith(firstRentGraceDays: 8);
+      final customDue = customGrace.dueDateForBillingMonth(2026, 12);
+      expect(AppDateUtils.dateOnly(customDue), DateTime(2026, 12, 14));
+      expect(AppDateUtils.daysOverdue(customDue, DateTime(2026, 12, 14)), 0);
+      expect(AppDateUtils.daysOverdue(customDue, DateTime(2026, 12, 15)), 1);
     });
   });
 

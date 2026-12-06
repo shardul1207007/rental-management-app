@@ -44,6 +44,7 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
   final _dueDayCtrl = TextEditingController(
     text: '${AppConstants.defaultRentDueDay}',
   );
+  final _graceDaysCtrl = TextEditingController();
   final _openingMeterCtrl = TextEditingController();
   final _businessNameCtrl = TextEditingController();
   final _gstinCtrl = TextEditingController();
@@ -51,7 +52,6 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
 
   DateTime _startDate = DateTime.now();
   late DateTime _expiryDate = AppDateUtils.defaultElevenMonthExpiry(_startDate);
-  DateTime _moveInDate = DateTime.now();
 
   XFile? _idProofFile;
   XFile? _agreementFile;
@@ -60,7 +60,6 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
 
   bool _preApproveInsteadOfOtp = false;
   bool _isDepositAlreadyPaid = false;
-  bool _hasMovedIn = false;
   String? _otpVerificationId;
   String? _verifiedTenantUid;
   String? _otpErrorMessage;
@@ -71,6 +70,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
     super.initState();
     _rentCtrl.text = widget.room.monthlyRent.toStringAsFixed(0);
     _depositCtrl.text = widget.room.securityDeposit.toStringAsFixed(0);
+    _graceDaysCtrl.text =
+        '${widget.property.defaultRentGraceDaysAfterDeposit}';
     _openingMeterCtrl.text = widget.room.lastMeterReading.toStringAsFixed(0);
 
     final inq = widget.fromInquiry;
@@ -92,6 +93,7 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
     _rentCtrl.dispose();
     _depositCtrl.dispose();
     _dueDayCtrl.dispose();
+    _graceDaysCtrl.dispose();
     _openingMeterCtrl.dispose();
     _businessNameCtrl.dispose();
     _gstinCtrl.dispose();
@@ -297,8 +299,9 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
         emergencyContactPhone: _emergencyPhoneCtrl.text.trim(),
         agreementStartDate: _startDate,
         agreementExpiryDate: _expiryDate,
-        moveInDate: _hasMovedIn ? _moveInDate : null,
         rentDueDay: int.tryParse(_dueDayCtrl.text.trim())?.clamp(1, 28) ?? 5,
+        firstRentGraceDays: int.tryParse(_graceDaysCtrl.text.trim())?.clamp(0, 30) ??
+            widget.property.defaultRentGraceDaysAfterDeposit,
         agreedMonthlyRent: double.parse(_rentCtrl.text.trim()),
         agreedSecurityDeposit: double.parse(_depositCtrl.text.trim()),
         openingMeterReading:
@@ -589,8 +592,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                   ),
                   subtitle: Text(
                     _isDepositAlreadyPaid
-                        ? 'Marked as PAID ✓ — Deposit cleared first'
-                        : 'OFF — Tenant pays Security Deposit first',
+                        ? 'Marked as PAID ✓ — Monthly rent opens immediately for this month'
+                        : 'OFF — Tenant pays Security Deposit first, then gets set days below to pay rent',
                     style: TextStyle(
                       fontSize: 12,
                       color: _isDepositAlreadyPaid
@@ -603,91 +606,46 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: _hasMovedIn
-                      ? AppTheme.infoBg
-                      : AppTheme.creamSubtle.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color:
-                        _hasMovedIn ? AppTheme.infoBorder : AppTheme.borderLight,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Has Tenant Officially Moved In to Stay?',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      subtitle: Text(
-                        _hasMovedIn
-                            ? 'ON — 1st Month Rent activates from Stay Start Day (${AppDateUtils.formatDate(_moveInDate)}); next rent comes after 30 days'
-                            : 'OFF — Deposit paid first; confirm move-in 2–3 days later when tenant arrives to live. 1st Month Rent starts on that day.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _hasMovedIn
-                              ? AppTheme.infoInk
-                              : AppTheme.textMuted,
-                        ),
-                      ),
-                      value: _hasMovedIn,
-                      onChanged: (v) => setState(() => _hasMovedIn = v),
-                    ),
-                    if (_hasMovedIn) ...[
-                      const SizedBox(height: 6),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.meeting_room_outlined, size: 18),
-                        label: Text(
-                          'Official Stay Start Day: ${AppDateUtils.formatDate(_moveInDate)}',
-                        ),
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _moveInDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            setState(() => _moveInDate = picked);
-                          }
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: TextFormField(
-                      controller: _dueDayCtrl,
+                      controller: _graceDaysCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Rent Due Day (1–28)',
+                        labelText: 'Days to Pay Rent After Deposit',
+                        helperText: 'Default 5 days',
                       ),
+                      validator: (v) {
+                        final parsed = int.tryParse(v?.trim() ?? '');
+                        if (parsed == null || parsed < 0 || parsed > 30) {
+                          return '0–30 days';
+                        }
+                        return null;
+                      },
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextFormField(
-                      controller: _openingMeterCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      controller: _dueDayCtrl,
+                      keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Opening Meter Reading',
+                        labelText: 'Next Month Due Day (1–28)',
+                        helperText: 'Future months',
                       ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _openingMeterCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Opening Meter Reading',
+                ),
               ),
               const SizedBox(height: 10),
               Row(

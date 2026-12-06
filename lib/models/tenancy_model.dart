@@ -120,16 +120,21 @@ class Tenancy {
       depositStatus == DepositPaymentStatus.paid ||
       depositBalancePending <= 0.01;
 
+  bool get isDepositSubmitted =>
+      depositStatus == DepositPaymentStatus.pendingApproval;
+
+  bool get isDepositSubmittedOrPaid => isDepositPaid || isDepositSubmitted;
+
   bool get isWaitingForDeposit =>
-      agreedSecurityDeposit > 0 && !isDepositPaid;
+      agreedSecurityDeposit > 0 && !isDepositSubmittedOrPaid;
 
   bool get hasMovedIn => moveInDate != null;
 
-  /// Anchor date once the starting security deposit is cleared (or move-in/agreement
-  /// date if zero deposit is configured).
+  /// Anchor date once the starting security deposit is paid/submitted (or
+  /// move-in/agreement date if zero deposit is configured).
   DateTime? get depositPaidAnchorDate {
     if (agreedSecurityDeposit <= 0) return moveInDate ?? agreementStartDate;
-    if (!isDepositPaid) return null;
+    if (!isDepositSubmittedOrPaid) return null;
     return depositVerifiedAt ?? depositPaidAt ?? agreementStartDate;
   }
 

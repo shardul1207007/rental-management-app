@@ -83,21 +83,22 @@ class MonthlyBill {
   bool get isPaid => status == BillStatus.paid || balancePending <= 0.01;
 
   bool isOverdue([DateTime? now]) {
-    if (isPaid ||
-        status == BillStatus.awaitingReading ||
-        status == BillStatus.pendingApproval) {
+    if (isPaid || status == BillStatus.pendingApproval) {
       return false;
     }
     return overdueDays(now) > 0;
   }
 
   int overdueDays([DateTime? now]) {
-    if (isPaid ||
-        status == BillStatus.awaitingReading ||
-        status == BillStatus.pendingApproval) {
+    if (isPaid || status == BillStatus.pendingApproval) {
       return 0;
     }
     return AppDateUtils.daysOverdue(effectiveDueDate, now);
+  }
+
+  int daysUntilDue([DateTime? now]) {
+    if (isPaid) return 0;
+    return AppDateUtils.daysUntilDue(effectiveDueDate, now);
   }
 
   bool canRequestPartialExtension([DateTime? now]) {

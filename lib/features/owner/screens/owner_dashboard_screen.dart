@@ -267,170 +267,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 
-  Widget _buildAwaitingMoveInCard(
-    List<Tenancy> awaitingMoveIn,
-    List<Room> rooms,
-  ) {
-    final latest = awaitingMoveIn.first;
-    final count = awaitingMoveIn.length;
-    final matchedRoom = rooms.cast<Room?>().firstWhere(
-          (r) => r?.id == latest.roomId,
-          orElse: () => null,
-        );
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: matchedRoom == null
-            ? null
-            : () => _promptConfirmMoveIn(matchedRoom, latest),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: AppTheme.infoBg,
-            border: Border(
-              left: BorderSide(color: AppTheme.primaryIndigo, width: 5),
-            ),
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryIndigo.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.luggage_rounded,
-                  color: AppTheme.primaryIndigo,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      count == 1
-                          ? 'Deposit Paid ✓ • Ready to Move In'
-                          : '$count Tenants Ready to Move In',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${latest.tenantName} (${latest.roomNumber}) — Confirm stay start day when tenant arrives to unlock 1st month rent.',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textMuted,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primaryIndigo,
-                  foregroundColor: AppTheme.creamWhite,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-                onPressed: matchedRoom == null
-                    ? null
-                    : () => _promptConfirmMoveIn(matchedRoom, latest),
-                child: const Text('Moved In'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _promptConfirmMoveIn(Room room, Tenancy tenancy) async {
-    var selectedDate = DateTime.now();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('Confirm Move-In — ${room.roomNumber}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'When ${tenancy.tenantName} officially starts staying in ${room.roomNumber}, 1st Month Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) opens from that day, and the next rent comes 30 days later.',
-                style: const TextStyle(fontSize: 13.5, height: 1.35),
-              ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.calendar_today_rounded, size: 17),
-                label: Text(
-                  'Stay Start Date: ${AppDateUtils.formatDate(selectedDate)}',
-                ),
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: ctx,
-                    initialDate: selectedDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2035),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => selectedDate = picked);
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Not Yet'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Confirm Move-In'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final firestore = context.read<FirestoreService>();
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await firestore.confirmTenantMoveIn(
-        property: widget.property,
-        room: room,
-        tenancy: tenancy,
-        moveInDate: selectedDate,
-      );
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              'Move-in confirmed for ${room.roomNumber} on ${AppDateUtils.formatDate(selectedDate)} — 1st Month Rent is now active!',
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Could not confirm move-in: $e')),
-        );
-      }
-    }
-  }
-
   @override
   void didUpdateWidget(covariant OwnerDashboardScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -453,8 +289,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final pendingDeposits = propertyTenancies
         .where((t) => t.depositStatus == DepositPaymentStatus.pendingApproval)
         .toList();
-    final awaitingMoveIn =
-        propertyTenancies.where((t) => t.isWaitingForMoveIn).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -688,10 +522,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     ],
                     if (pendingDeposits.isNotEmpty) ...[
                       _buildDepositApprovalCard(pendingDeposits),
-                      const SizedBox(height: 14),
-                    ],
-                    if (awaitingMoveIn.isNotEmpty) ...[
-                      _buildAwaitingMoveInCard(awaitingMoveIn, rooms),
                       const SizedBox(height: 14),
                     ],
                     if (widget.property.hasActiveBroadcast) ...[
@@ -2357,36 +2187,19 @@ class _RoomGridCard extends StatelessWidget {
                         if (!room.isVacant &&
                             tenancy != null &&
                             !tenancy!.hasFirstRentUnlocked() &&
-                            bill == null) ...[
-                          if (tenancy!.isWaitingForMoveIn) ...[
-                            const StatusBadge(
-                              label: 'Awaiting Move-In',
-                              color: AppTheme.noticeBlue,
-                              icon: Icons.luggage_rounded,
-                            ),
-                            const SizedBox(height: 4),
-                            const StatusBadge(
-                              label: 'Deposit Paid ✓',
-                              color: AppTheme.paidGreen,
-                              icon: Icons.shield_outlined,
-                            ),
-                          ] else
-                            StatusBadge(
-                              label: tenancy!.isDepositPaid
-                                  ? 'Deposit Paid ✓'
-                                  : (tenancy!.depositStatus ==
-                                          DepositPaymentStatus.pendingApproval
-                                      ? 'Verify Deposit'
-                                      : 'Deposit Unpaid'),
-                              color: tenancy!.isDepositPaid
-                                  ? AppTheme.paidGreen
-                                  : (tenancy!.depositStatus ==
-                                          DepositPaymentStatus.pendingApproval
-                                      ? AppTheme.pendingYellow
-                                      : AppTheme.overdueRed),
-                              icon: Icons.shield_outlined,
-                            ),
-                        ] else ...[
+                            bill == null)
+                          StatusBadge(
+                            label: tenancy!.depositStatus ==
+                                    DepositPaymentStatus.pendingApproval
+                                ? 'Verify Deposit'
+                                : 'Deposit Unpaid',
+                            color: tenancy!.depositStatus ==
+                                    DepositPaymentStatus.pendingApproval
+                                ? AppTheme.pendingYellow
+                                : AppTheme.overdueRed,
+                            icon: Icons.shield_outlined,
+                          )
+                        else ...[
                           StatusBadge.fromRoomStatus(
                             liveStatus,
                             overdueDays: overdueDays,
@@ -2495,25 +2308,24 @@ class _RoomGridCard extends StatelessWidget {
                                     ),
                                     Text(
                                       bill != null && !room.isVacant
-                                          ? (bill!.isPaid && tenancy != null
-                                              ? 'Next: ${AppDateUtils.formatDate(tenancy!.nextRentUnlockDate())}'
-                                              : 'Bill ${CurrencyFormatter.format(bill!.totalPayable)}')
-                                          : (!room.isVacant &&
-                                                  tenancy != null &&
-                                                  !tenancy!
-                                                      .hasFirstRentUnlocked()
-                                              ? (tenancy!.isWaitingForMoveIn
-                                                  ? 'Tap: Confirm Move-In'
-                                                  : (tenancy!.isDepositPaid
-                                                      ? 'Starts: ${AppDateUtils.formatDate(tenancy!.firstRentEligibleDate)}'
-                                                      : 'Pay Deposit First'))
+                                          ? (bill!.isPaid
+                                              ? 'Rent Paid ✓ (${CurrencyFormatter.format(bill!.amountPaid)})'
+                                              : 'Rent Pending ${CurrencyFormatter.format(bill!.balancePending)}')
+                                          : (!room.isVacant && tenancy != null
+                                              ? (tenancy!.isWaitingForDeposit
+                                                  ? 'Pay Deposit First'
+                                                  : 'Rent Pending ${CurrencyFormatter.format(room.monthlyRent)}')
                                               : 'Rent ${CurrencyFormatter.format(room.monthlyRent)}'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
-                                        color: AppTheme.primaryIndigo,
+                                        color: bill != null &&
+                                                !room.isVacant &&
+                                                !bill!.isPaid
+                                            ? AppTheme.overdueRed
+                                            : AppTheme.primaryIndigo,
                                       ),
                                     ),
                                   ],
