@@ -189,6 +189,18 @@ class FirestoreService {
     await batch.commit();
   }
 
+  Future<void> syncTenantActiveLinks({
+    required String uid,
+    required String propertyId,
+    required String tenancyId,
+  }) async {
+    await _firestore.collection(AppConstants.usersCollection).doc(uid).update({
+      'active_property_id': propertyId,
+      'active_tenancy_id': tenancyId,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> switchActiveProperty(String ownerId, String propertyId) async {
     await _firestore.collection(AppConstants.usersCollection).doc(ownerId).update({
       'active_property_id': propertyId,
@@ -983,35 +995,48 @@ class FirestoreService {
     String? note,
   }) async {
     final now = DateTime.now();
-    final batch = _firestore.batch();
+    final currentUid = fb_auth.FirebaseAuth.instance.currentUser?.uid;
+    final billRef =
+        _firestore.collection(AppConstants.monthlyBillsCollection).doc(bill.id);
+    final existingBill = await billRef.get();
 
-    batch.update(
-      _firestore.collection(AppConstants.monthlyBillsCollection).doc(bill.id),
-      {
+    if (existingBill.exists) {
+      await billRef.update({
         'payment_mode': mode.value,
         'payment_screenshot_url': screenshotUrl,
         'payment_note': note?.trim(),
         'status': BillStatus.pendingApproval.value,
         'paid_at': Timestamp.fromDate(now),
-        'rejection_reason': null,
-        'updated_at': FieldValue.serverTimestamp(),
-      },
-    );
-
-    final roomSnap = await _firestore
-        .collection(AppConstants.roomsCollection)
-        .doc(bill.roomId)
-        .get();
-    final currentRoomStatus =
-        RoomStatus.fromString(roomSnap.data()?['status'] as String?);
-    if (currentRoomStatus != RoomStatus.noticeGiven) {
-      batch.update(roomSnap.reference, {
-        'status': RoomStatus.pendingApproval.value,
         'updated_at': FieldValue.serverTimestamp(),
       });
+    } else {
+      final prepared = bill.copyWith(
+        tenantUid: bill.tenantUid ?? currentUid,
+        paymentMode: mode,
+        paymentScreenshotUrl: screenshotUrl,
+        paymentNote: note?.trim(),
+        status: BillStatus.pendingApproval,
+        paidAt: now,
+        updatedAt: now,
+      );
+      await billRef.set(prepared.toMap());
     }
 
-    await batch.commit();
+    // Room status sync for older clients/views (non-fatal if restricted by tenant rules)
+    try {
+      final roomSnap = await _firestore
+          .collection(AppConstants.roomsCollection)
+          .doc(bill.roomId)
+          .get();
+      final currentRoomStatus =
+          RoomStatus.fromString(roomSnap.data()?['status'] as String?);
+      if (currentRoomStatus != RoomStatus.noticeGiven) {
+        await roomSnap.reference.update({
+          'status': RoomStatus.pendingApproval.value,
+          'updated_at': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {}
 
     try {
       await _messaging.queueNotification(
@@ -1043,6 +1068,15 @@ class FirestoreService {
       'deposit_rejection_reason': null,
       'updated_at': FieldValue.serverTimestamp(),
     });
+
+    // Unlock and pre-create the current month's rent bill immediately after deposit submission.
+    try {
+      final updatedTenancy = tenancy.copyWith(
+        depositStatus: DepositPaymentStatus.pendingApproval,
+        depositPaidAt: now,
+      );
+      await ensureCurrentMonthBillForTenancy(tenancy: updatedTenancy);
+    } catch (_) {}
 
     try {
       await _messaging.queueNotification(
@@ -1247,11 +1281,15 @@ class FirestoreService {
   }
 
   Future<void> ensureCurrentMonthBillForTenancy({
-    required Property property,
+    Property? property,
     required Tenancy tenancy,
   }) async {
     final now = DateTime.now();
     if (!tenancy.hasFirstRentUnlocked(now)) return;
+
+    final currentUid = fb_auth.FirebaseAuth.instance.currentUser?.uid;
+    final resolvedTenantUid = tenancy.tenantUid ??
+        (currentUid != tenancy.ownerId ? currentUid : null);
 
     final monthKey = AppDateUtils.billingMonthKey(now);
     final billId = '${tenancy.id}_$monthKey';
@@ -1259,20 +1297,42 @@ class FirestoreService {
         .collection(AppConstants.monthlyBillsCollection)
         .doc(billId);
     final existing = await billRef.get();
-    if (existing.exists) return;
-
-    final rate = property.rateForCategory(tenancy.roomCategory);
     final dueDate = tenancy.dueDateForBillingMonth(now.year, now.month);
+    if (existing.exists) {
+      if (existing.data() != null) {
+        final parsed = MonthlyBill.fromMap(existing.data()!, docId: existing.id);
+        final anchor =
+            tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate;
+        if (currentUid == tenancy.ownerId &&
+            parsed.billingMonth == AppDateUtils.billingMonthKey(anchor) &&
+            !parsed.isPaid &&
+            parsed.amountPaid == 0 &&
+            parsed.extendedDueDate == null &&
+            parsed.status != BillStatus.pendingApproval &&
+            AppDateUtils.dateOnly(parsed.dueDate) !=
+                AppDateUtils.dateOnly(dueDate)) {
+          await billRef.update({
+            'due_date': Timestamp.fromDate(dueDate),
+            'updated_at': FieldValue.serverTimestamp(),
+          });
+        } else if (resolvedTenantUid != null && parsed.tenantUid == null) {
+          await billRef.update({'tenant_uid': resolvedTenantUid});
+        }
+      }
+      return;
+    }
+
+    final rate = property?.rateForCategory(tenancy.roomCategory) ?? 9.0;
 
     final bill = MonthlyBill(
       id: billId,
-      propertyId: property.id,
+      propertyId: property?.id ?? tenancy.propertyId,
       roomId: tenancy.roomId,
       roomNumber: tenancy.roomNumber,
       roomCategory: tenancy.roomCategory,
       tenancyId: tenancy.id,
       ownerId: tenancy.ownerId,
-      tenantUid: tenancy.tenantUid,
+      tenantUid: resolvedTenantUid,
       tenantName: tenancy.tenantName,
       tenantPhone: tenancy.tenantPhone,
       billingMonth: monthKey,

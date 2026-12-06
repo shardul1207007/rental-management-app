@@ -162,9 +162,6 @@ class BillingService {
           .collection(AppConstants.monthlyBillsCollection)
           .doc(billId);
 
-      final existing = await billRef.get();
-      if (existing.exists) continue;
-
       final tenancySnap = await _firestore
           .collection(AppConstants.tenanciesCollection)
           .doc(tenancyId)
@@ -173,6 +170,29 @@ class BillingService {
       final tenancy = Tenancy.fromMap(tenancySnap.data()!, docId: tenancySnap.id);
       if (!tenancy.status.isCurrent) continue;
       if (!tenancy.hasFirstRentUnlocked(now)) continue;
+
+      final existing = await billRef.get();
+      if (existing.exists) {
+        if (existing.data() != null) {
+          final parsed = MonthlyBill.fromMap(existing.data()!, docId: existing.id);
+          final anchor =
+              tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate;
+          final expectedDue = tenancy.dueDateForBillingMonth(now.year, now.month);
+          if (parsed.billingMonth == AppDateUtils.billingMonthKey(anchor) &&
+              !parsed.isPaid &&
+              parsed.amountPaid == 0 &&
+              parsed.extendedDueDate == null &&
+              parsed.status != BillStatus.pendingApproval &&
+              AppDateUtils.dateOnly(parsed.dueDate) !=
+                  AppDateUtils.dateOnly(expectedDue)) {
+            await billRef.update({
+              'due_date': Timestamp.fromDate(expectedDue),
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+          }
+        }
+        continue;
+      }
 
       // Check previous month's approved carry-forward partial balance
       final prevMonthDate = DateTime(now.year, now.month - 1, 1);

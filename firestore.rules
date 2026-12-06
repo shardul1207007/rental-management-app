@@ -55,11 +55,11 @@ service cloud.firestore {
             && request.resource.data.current_tenant_uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['current_tenant_uid', 'updated_at']))
-          // Active tenant submitting 1-month vacate notice
+          // Active tenant submitting payment or 1-month vacate notice
           || (resource.data.current_tenant_uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['status', 'expected_vacate_date', 'updated_at'])
-            && request.resource.data.status == 'notice_given')
+            && request.resource.data.status in ['notice_given', 'pending_approval'])
         ));
 
       allow delete: if isOwnerOf(resource.data.owner_id);
@@ -120,7 +120,7 @@ service cloud.firestore {
           // Active tenant uploading payment screenshot
           || (resource.data.tenant_uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['payment_mode', 'payment_screenshot_url', 'payment_note', 'status', 'paid_at', 'updated_at'])
+              .hasOnly(['payment_mode', 'payment_screenshot_url', 'payment_note', 'status', 'paid_at', 'rejection_reason', 'updated_at'])
             && request.resource.data.status == 'pending_approval')
         ));
 

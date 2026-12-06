@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/enums.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/models.dart';
@@ -124,6 +125,8 @@ class _TenantFlowRouter extends StatefulWidget {
 
 class _TenantFlowRouterState extends State<_TenantFlowRouter> {
   late Stream<Tenancy?> _tenancyStream;
+  String? _lastSyncedLinkKey;
+  bool _checkedPreApproved = false;
 
   @override
   void initState() {
@@ -135,6 +138,8 @@ class _TenantFlowRouterState extends State<_TenantFlowRouter> {
   void didUpdateWidget(covariant _TenantFlowRouter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.user.id != widget.user.id) {
+      _lastSyncedLinkKey = null;
+      _checkedPreApproved = false;
       _tenancyStream =
           widget.firestore.watchActiveTenancyForUser(widget.user.id);
     }
@@ -151,8 +156,41 @@ class _TenantFlowRouterState extends State<_TenantFlowRouter> {
         }
         final activeTenancy = snapshot.data;
         if (activeTenancy == null) {
+          if (snapshot.hasData &&
+              !_checkedPreApproved &&
+              widget.user.phoneNumber.isNotEmpty) {
+            _checkedPreApproved = true;
+            final authService = context.read<AuthService>();
+            Future.microtask(() async {
+              try {
+                await authService.autoBindPreApprovedTenancy(
+                  tenantUid: widget.user.id,
+                  tenantPhone: widget.user.phoneNumber,
+                );
+              } catch (_) {}
+            });
+          }
           // Experience 3: Unassigned Seeker -> Public Room & Shop Vacancy Finder
           return VacancyFinderScreen(currentUser: widget.user);
+        }
+
+        if (widget.user.activePropertyId != activeTenancy.propertyId ||
+            widget.user.activeTenancyId != activeTenancy.id) {
+          final linkKey = '${activeTenancy.id}|${activeTenancy.propertyId}';
+          if (_lastSyncedLinkKey != linkKey) {
+            _lastSyncedLinkKey = linkKey;
+            Future.microtask(() async {
+              try {
+                await widget.firestore.syncTenantActiveLinks(
+                  uid: widget.user.id,
+                  propertyId: activeTenancy.propertyId,
+                  tenancyId: activeTenancy.id,
+                );
+              } catch (_) {
+                _lastSyncedLinkKey = null;
+              }
+            });
+          }
         }
 
         // Experience 2: Active Tenant

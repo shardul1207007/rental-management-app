@@ -131,7 +131,21 @@ void main() {
       expect(bookedTenancy.isWaitingForDeposit, isTrue);
       expect(bookedTenancy.hasFirstRentUnlocked(depositDay), isFalse);
 
-      // Step 2: Deposit verified Dec 6 => Month rent opens immediately with 5-day due limit (Dec 11)
+      // Step 2: As soon as tenant submits deposit payment proof, Pay Rent unlocks immediately with 5-day due window
+      final submittedDeposit = bookedTenancy.copyWith(
+        depositStatus: DepositPaymentStatus.pendingApproval,
+        depositPaidAt: depositDay,
+      );
+      expect(submittedDeposit.isDepositSubmitted, isTrue);
+      expect(submittedDeposit.isDepositSubmittedOrPaid, isTrue);
+      expect(submittedDeposit.isWaitingForDeposit, isFalse);
+      expect(submittedDeposit.hasFirstRentUnlocked(depositDay), isTrue);
+      expect(
+        AppDateUtils.dateOnly(submittedDeposit.dueDateForBillingMonth(2026, 12)),
+        DateTime(2026, 12, 11),
+      );
+
+      // Step 3: Deposit verified Dec 6 => Month rent remains unlocked with 5-day due limit (Dec 11)
       final paidDeposit = bookedTenancy.copyWith(
         depositStatus: DepositPaymentStatus.paid,
         depositPaidAmount: 16000,
@@ -146,11 +160,41 @@ void main() {
       expect(AppDateUtils.daysOverdue(decDue, DateTime(2026, 12, 11)), 0);
       expect(AppDateUtils.daysOverdue(decDue, DateTime(2026, 12, 12)), 1);
 
+      // Even before electricity meter reading is entered (`awaitingReading`),
+      // the bill counts overdue days after the 5-day limit expires and shows days left until then.
+      final firstBill = MonthlyBill(
+        id: 't_movein_2026-12',
+        propertyId: 'p1',
+        roomId: 'r1',
+        roomNumber: '101',
+        roomCategory: RoomCategory.oneBhk,
+        tenancyId: 't_movein',
+        ownerId: 'o1',
+        tenantName: 'Asha',
+        tenantPhone: '+919876543210',
+        billingMonth: '2026-12',
+        baseRent: 8000,
+        electricityRatePerUnit: 9,
+        lightBillStatus: LightBillStatus.awaitingReading,
+        totalPayable: 8000,
+        balancePending: 8000,
+        dueDate: decDue,
+        status: BillStatus.awaitingReading,
+        createdAt: depositDay,
+        updatedAt: depositDay,
+      );
+      expect(firstBill.daysUntilDue(DateTime(2026, 12, 6)), 5);
+      expect(firstBill.daysUntilDue(DateTime(2026, 12, 11)), 0);
+      expect(firstBill.overdueDays(DateTime(2026, 12, 11)), 0);
+      expect(firstBill.isOverdue(DateTime(2026, 12, 11)), isFalse);
+      expect(firstBill.overdueDays(DateTime(2026, 12, 12)), 1);
+      expect(firstBill.isOverdue(DateTime(2026, 12, 12)), isTrue);
+
       // Next month uses rentDueDay (5th of Jan)
       final janDue = paidDeposit.dueDateForBillingMonth(2027, 1);
       expect(AppDateUtils.dateOnly(janDue), DateTime(2027, 1, 5));
 
-      // Step 3: Custom owner day limit (e.g. 8 days after deposit => Dec 14)
+      // Step 4: Custom owner day limit (e.g. 8 days after deposit => Dec 14)
       final customGrace = paidDeposit.copyWith(firstRentGraceDays: 8);
       final customDue = customGrace.dueDateForBillingMonth(2026, 12);
       expect(AppDateUtils.dateOnly(customDue), DateTime(2026, 12, 14));

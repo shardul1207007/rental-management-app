@@ -32,6 +32,36 @@ class TenantDashboardScreen extends StatelessWidget {
   final User user;
   final Tenancy tenancy;
 
+  MonthlyBill _buildDraftRentBill(Tenancy tenancy, Property? property) {
+    final now = DateTime.now();
+    final monthKey = AppDateUtils.billingMonthKey(now);
+    return MonthlyBill(
+      id: '${tenancy.id}_$monthKey',
+      propertyId: tenancy.propertyId,
+      roomId: tenancy.roomId,
+      roomNumber: tenancy.roomNumber,
+      roomCategory: tenancy.roomCategory,
+      tenancyId: tenancy.id,
+      ownerId: tenancy.ownerId,
+      tenantUid: tenancy.tenantUid ?? user.id,
+      tenantName: tenancy.tenantName,
+      tenantPhone: tenancy.tenantPhone,
+      billingMonth: monthKey,
+      baseRent: tenancy.agreedMonthlyRent,
+      meterPrevReading: tenancy.openingMeterReading,
+      meterCurrReading: tenancy.openingMeterReading,
+      electricityRatePerUnit:
+          property?.rateForCategory(tenancy.roomCategory) ?? 9.0,
+      lightBillStatus: LightBillStatus.awaitingReading,
+      totalPayable: tenancy.agreedMonthlyRent,
+      balancePending: tenancy.agreedMonthlyRent,
+      dueDate: tenancy.dueDateForBillingMonth(now.year, now.month),
+      status: BillStatus.awaitingReading,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -100,10 +130,7 @@ class TenantDashboardScreen extends StatelessWidget {
               );
               final rentUnlocked = tenancy.hasFirstRentUnlocked();
 
-              if (billsSnap.hasData &&
-                  property != null &&
-                  currentBill == null &&
-                  rentUnlocked) {
+              if (currentBill == null && rentUnlocked) {
                 final monthKey = AppDateUtils.billingMonthKey(DateTime.now());
                 final ensureKey = '${tenancy.id}|$monthKey';
                 if (_ensuredMonthKeys.add(ensureKey)) {
@@ -120,7 +147,9 @@ class TenantDashboardScreen extends StatelessWidget {
                 }
               }
 
-              final showRentBillCard = currentBill != null;
+              final effectiveBill = currentBill ??
+                  (rentUnlocked ? _buildDraftRentBill(tenancy, property) : null);
+              final showRentBillCard = effectiveBill != null;
 
               return StreamBuilder<List<PartialRequest>>(
                 stream: firestore.watchTenantPartialRequests(
@@ -164,7 +193,8 @@ class TenantDashboardScreen extends StatelessWidget {
                       _PaymentJourneyBanner(
                         tenancy: tenancy,
                         rentUnlocked: rentUnlocked || showRentBillCard,
-                        currentCyclePaid: currentBill?.isPaid ?? false,
+                        currentCyclePaid: effectiveBill?.isPaid ?? false,
+                        currentBill: effectiveBill,
                       ),
                       const SizedBox(height: 14),
                       if (tenancy.agreedSecurityDeposit > 0) ...[
@@ -173,35 +203,12 @@ class TenantDashboardScreen extends StatelessWidget {
                       ],
                       if (showRentBillCard)
                         _TenantBillCard(
-                          bill: currentBill,
+                          bill: effectiveBill,
                           tenancy: tenancy,
                           l10n: l10n,
                         )
-                      else if (!rentUnlocked)
-                        _UpcomingFirstRentCard(tenancy: tenancy)
                       else
-                        const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(18),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                                SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'Preparing this month\'s rent + light bill...',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        _UpcomingFirstRentCard(tenancy: tenancy),
                       if (partialRequests.isNotEmpty) ...[
                         const SizedBox(height: 14),
                         _LatestPartialRequestStatusCard(
@@ -241,7 +248,28 @@ class _TenantBillCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final overdueDays = bill.overdueDays();
+    final daysLeft = bill.daysUntilDue();
     final canPartial = bill.canRequestPartialExtension();
+    final anchor = tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate;
+    final isDepositCycle =
+        bill.billingMonth == AppDateUtils.billingMonthKey(anchor);
+    final isPendingVerification = bill.status == BillStatus.pendingApproval;
+
+    final badgeLabel = bill.isPaid
+        ? 'PAID'
+        : isPendingVerification
+            ? 'VERIFYING'
+            : overdueDays > 0
+                ? 'OVERDUE (${overdueDays}D)'
+                : isDepositCycle
+                    ? (daysLeft > 0 ? 'DUE IN ${daysLeft}D' : 'DUE TODAY')
+                    : (daysLeft == 0 ? 'DUE TODAY' : 'DUE');
+
+    final badgeColor = bill.isPaid
+        ? AppTheme.paidGreen
+        : isPendingVerification
+            ? AppTheme.pendingYellow
+            : (overdueDays > 0 ? AppTheme.overdueRed : AppTheme.primaryIndigo);
 
     return Card(
       child: Padding(
@@ -261,12 +289,8 @@ class _TenantBillCard extends StatelessWidget {
                   ),
                 ),
                 StatusBadge(
-                  label: bill.status.value.toUpperCase(),
-                  color: bill.isPaid
-                      ? AppTheme.paidGreen
-                      : (overdueDays > 0
-                          ? AppTheme.overdueRed
-                          : AppTheme.primaryIndigo),
+                  label: badgeLabel,
+                  color: badgeColor,
                 ),
               ],
             ),
@@ -274,18 +298,99 @@ class _TenantBillCard extends StatelessWidget {
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
                   color: AppTheme.dangerBg,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.overdueRed),
                 ),
-                child: Text(
-                  'Overdue by $overdueDays Days',
-                  style: const TextStyle(
-                    color: AppTheme.dangerInk,
-                    fontWeight: FontWeight.w800,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Overdue by $overdueDays Day(s)',
+                      style: const TextStyle(
+                        color: AppTheme.dangerInk,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isDepositCycle
+                          ? 'Your ${tenancy.firstRentGraceDays}-day window after deposit ended on ${AppDateUtils.formatDate(bill.effectiveDueDate)}.'
+                          : 'Due date was ${AppDateUtils.formatDate(bill.effectiveDueDate)}. Please pay immediately.',
+                      style: const TextStyle(
+                        color: AppTheme.dangerInk,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (!bill.isPaid && !isPendingVerification) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: daysLeft <= 1 ? AppTheme.warningBg : AppTheme.infoBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: daysLeft <= 1
+                        ? AppTheme.warningBorder
+                        : AppTheme.infoBorder,
                   ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 18,
+                      color: daysLeft <= 1
+                          ? AppTheme.warningInk
+                          : AppTheme.primaryIndigo,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isDepositCycle
+                                ? (daysLeft > 0
+                                    ? 'Pay Rent Within ${tenancy.firstRentGraceDays} Days • $daysLeft Day(s) Left'
+                                    : 'Final Day (${AppDateUtils.formatDate(bill.effectiveDueDate)}) — Overdue Tomorrow')
+                                : (daysLeft > 0
+                                    ? 'Rent Due in $daysLeft Day(s) (by ${AppDateUtils.formatDate(bill.effectiveDueDate)})'
+                                    : 'Rent Due Today (${AppDateUtils.formatDate(bill.effectiveDueDate)})'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: daysLeft <= 1
+                                  ? AppTheme.warningInk
+                                  : AppTheme.infoInk,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isDepositCycle
+                                ? 'Deposit ${tenancy.isDepositPaid ? "Paid" : "Submitted"} ✓ — Overdue notice starts after ${AppDateUtils.formatDate(bill.effectiveDueDate)} (${tenancy.firstRentGraceDays}-day limit).'
+                                : 'Overdue notice starts after ${AppDateUtils.formatDate(bill.effectiveDueDate)}.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: daysLeft <= 1
+                                  ? AppTheme.warningInk
+                                  : AppTheme.infoInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -414,11 +519,20 @@ class _TenantBillCard extends StatelessWidget {
                 bill.status != BillStatus.pendingApproval &&
                 bill.balancePending > 0.01)
               ElevatedButton.icon(
+                style: overdueDays > 0
+                    ? ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.overdueRed,
+                      )
+                    : null,
                 icon: const Icon(Icons.payment_rounded),
                 label: Text(
                   bill.lightBillStatus == LightBillStatus.ready
-                      ? 'Pay Rent + Light Bill (${CurrencyFormatter.format(bill.balancePending)})'
-                      : 'Pay Monthly Rent (${CurrencyFormatter.format(bill.balancePending)})',
+                      ? (overdueDays > 0
+                          ? 'Pay Overdue Rent + Light (${CurrencyFormatter.format(bill.balancePending)})'
+                          : 'Pay Rent + Light Bill (${CurrencyFormatter.format(bill.balancePending)})')
+                      : (overdueDays > 0
+                          ? 'Pay Overdue Rent (${CurrencyFormatter.format(bill.balancePending)})'
+                          : 'Pay Rent (${CurrencyFormatter.format(bill.balancePending)})'),
                 ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -508,13 +622,7 @@ class _TenantBillCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (!bill.isPaid &&
-                overdueDays == 0 &&
-                bill.billingMonth ==
-                    AppDateUtils.billingMonthKey(
-                      tenancy.depositPaidAnchorDate ??
-                          tenancy.agreementStartDate,
-                    )) ...[
+            if (!bill.isPaid && tenancy.isDepositSubmitted) ...[
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -523,18 +631,18 @@ class _TenantBillCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.infoBorder),
                 ),
-                child: Row(
+                child: const Row(
                   children: [
-                    const Icon(
-                      Icons.schedule_rounded,
+                    Icon(
+                      Icons.info_outline_rounded,
                       size: 17,
                       color: AppTheme.primaryIndigo,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Deposit Paid ✓ — Pay ${AppDateUtils.formatBillingMonth(bill.billingMonth)} rent within ${tenancy.firstRentGraceDays} day(s) of deposit (by ${AppDateUtils.formatDate(bill.effectiveDueDate)}).',
-                        style: const TextStyle(
+                        'Your deposit payment proof is under owner verification. You can pay monthly rent below right now.',
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.infoInk,
@@ -599,15 +707,19 @@ class _PaymentJourneyBanner extends StatelessWidget {
     required this.tenancy,
     required this.rentUnlocked,
     required this.currentCyclePaid,
+    this.currentBill,
   });
 
   final Tenancy tenancy;
   final bool rentUnlocked;
   final bool currentCyclePaid;
+  final MonthlyBill? currentBill;
 
   @override
   Widget build(BuildContext context) {
-    final depositDone = tenancy.isDepositPaid;
+    final depositDone = tenancy.isDepositSubmittedOrPaid;
+    final overdueDays = currentBill?.overdueDays() ?? 0;
+    final dueDate = currentBill?.effectiveDueDate ?? tenancy.firstRentDueDate;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -633,7 +745,11 @@ class _PaymentJourneyBanner extends StatelessWidget {
                 child: _StepPill(
                   step: '1. At Entry',
                   label: 'Security Deposit',
-                  statusText: depositDone ? 'Paid ✓' : 'Pay First',
+                  statusText: tenancy.isDepositPaid
+                      ? 'Paid ✓'
+                      : (tenancy.isDepositSubmitted
+                          ? 'Submitted ✓'
+                          : 'Pay First'),
                   active: !depositDone,
                   done: depositDone,
                 ),
@@ -653,7 +769,9 @@ class _PaymentJourneyBanner extends StatelessWidget {
                   statusText: currentCyclePaid
                       ? 'Paid ✓'
                       : (rentUnlocked
-                          ? 'Pay by ${AppDateUtils.formatDate(tenancy.firstRentDueDate)}'
+                          ? (overdueDays > 0
+                              ? 'Overdue ${overdueDays}d'
+                              : 'Pay by ${AppDateUtils.formatDate(dueDate)}')
                           : 'After Deposit'),
                   active: rentUnlocked && !currentCyclePaid,
                   done: currentCyclePaid,
@@ -935,7 +1053,7 @@ class _TenantDepositCard extends StatelessWidget {
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Deposit Payment Under Owner Verification',
+                        'Deposit Paid — Under Owner Verification (Pay Rent unlocked below)',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppTheme.warningInk,

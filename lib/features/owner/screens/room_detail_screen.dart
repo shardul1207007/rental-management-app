@@ -617,6 +617,8 @@ class _CurrentBillCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final overdueDays = bill.overdueDays();
+    final daysLeft = bill.daysUntilDue();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -627,6 +629,26 @@ class _CurrentBillCard extends StatelessWidget {
               'Billing (${AppDateUtils.formatBillingMonth(bill.billingMonth)})',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
+            if (overdueDays > 0) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.dangerBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.overdueRed),
+                ),
+                child: Text(
+                  'Rent Overdue by $overdueDays Day(s) (Due ${AppDateUtils.formatDate(bill.effectiveDueDate)})',
+                  style: const TextStyle(
+                    color: AppTheme.dangerInk,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             _line('Base Rent', CurrencyFormatter.format(bill.baseRent)),
             if (bill.carryForwardAmount > 0)
@@ -696,6 +718,22 @@ class _CurrentBillCard extends StatelessWidget {
                 ],
               ],
             ),
+            if (!bill.isPaid &&
+                bill.status != BillStatus.pendingApproval &&
+                overdueDays == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  daysLeft > 0
+                      ? 'Overdue starts after ${AppDateUtils.formatDate(bill.effectiveDueDate)} ($daysLeft day(s) left)'
+                      : 'Final day today — overdue starts tomorrow',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.warningInk,
+                  ),
+                ),
+              ),
             const SizedBox(height: 14),
             Row(
               children: [

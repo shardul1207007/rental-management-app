@@ -291,13 +291,16 @@ class AuthService {
     final roomId = data['room_id'] as String? ?? '';
     final existingUid = data['tenant_uid'] as String?;
 
+    final batch = _firestore.batch();
+    var hasWrites = false;
+
     if (existingUid != tenantUid) {
-      final batch = _firestore.batch();
       batch.update(tenancyDoc.reference, {
         'tenant_uid': tenantUid,
         'is_phone_otp_verified': true,
         'updated_at': FieldValue.serverTimestamp(),
       });
+      hasWrites = true;
 
       if (roomId.isNotEmpty) {
         batch.update(
@@ -308,21 +311,24 @@ class AuthService {
           },
         );
       }
+    }
 
-      // Link any unpaid/pending monthly bills for this tenancy
-      if (normalizedPhone.isNotEmpty) {
-        final billsSnap = await _firestore
-            .collection(AppConstants.monthlyBillsCollection)
-            .where('tenant_phone', isEqualTo: normalizedPhone)
-            .get();
-        for (final billDoc in billsSnap.docs) {
-          if (billDoc.data()['tenancy_id'] == tenancyDoc.id &&
-              billDoc.data()['tenant_uid'] != tenantUid) {
-            batch.update(billDoc.reference, {'tenant_uid': tenantUid});
-          }
+    // Link any unpaid/pending monthly bills for this tenancy
+    if (normalizedPhone.isNotEmpty) {
+      final billsSnap = await _firestore
+          .collection(AppConstants.monthlyBillsCollection)
+          .where('tenant_phone', isEqualTo: normalizedPhone)
+          .get();
+      for (final billDoc in billsSnap.docs) {
+        if (billDoc.data()['tenancy_id'] == tenancyDoc.id &&
+            billDoc.data()['tenant_uid'] != tenantUid) {
+          batch.update(billDoc.reference, {'tenant_uid': tenantUid});
+          hasWrites = true;
         }
       }
+    }
 
+    if (hasWrites) {
       await batch.commit();
     }
 

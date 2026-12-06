@@ -2205,6 +2205,25 @@ class _RoomGridCard extends StatelessWidget {
                             overdueDays: overdueDays,
                           ),
                           if (!room.isVacant &&
+                              bill != null &&
+                              !bill!.isPaid &&
+                              bill!.status != BillStatus.pendingApproval &&
+                              overdueDays == 0) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              bill!.daysUntilDue() > 0
+                                  ? 'Overdue in ${bill!.daysUntilDue()}d (${tenancy?.firstRentGraceDays ?? 5}d limit)'
+                                  : 'Due Today • Overdue Tomorrow',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.warningInk,
+                              ),
+                            ),
+                          ],
+                          if (!room.isVacant &&
                               tenancy != null &&
                               tenancy!.agreedSecurityDeposit > 0) ...[
                             const SizedBox(height: 4),
