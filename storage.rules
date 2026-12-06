@@ -1,0 +1,34 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidFileSize() {
+      return request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Property & Room photos: public read for marketplace, owner write
+    match /properties/{ownerId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == ownerId && isValidFileSize();
+    }
+
+    // Tenancy KYC, Move-In Photos, Agreements, Payment Screenshots, Meter Photos, Issues, Settlement PDFs
+    match /tenancies/{propertyId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidFileSize();
+    }
+
+    match /archives/{propertyId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidFileSize();
+    }
+
+    match /issues/{propertyId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidFileSize();
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "507876559644",
+    "project_id": "reantal-managemant-app",
+    "storage_bucket": "reantal-managemant-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507876559644:android:0cfd3486c9393784d988d9",
+        "android_client_info": {
+          "package_name": "com.rentflow.app.rental_management_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCm3kXnhWQLnqnyndQBm4T8kKYhQCHY2qQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

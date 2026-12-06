@@ -1,0 +1,227 @@
+import 'dart:math' as math;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../models/monthly_bill_model.dart';
+import '../../models/partial_request_model.dart';
+import '../../models/property_model.dart';
+import '../../models/room_model.dart';
+import '../../models/tenancy_model.dart';
+import '../constants/app_constants.dart';
+import '../constants/enums.dart';
+import '../utils/date_utils.dart';
+
+class LightBillCalculation {
+  const LightBillCalculation({
+    required this.unitsConsumed,
+    required this.amount,
+  });
+
+  final double unitsConsumed;
+  final double amount;
+}
+
+class DepositSettlementCalculation {
+  const DepositSettlementCalculation({
+    required this.initialDeposit,
+    required this.unpaidRent,
+    required this.finalLightBill,
+    required this.repairDeductions,
+    required this.totalDeductions,
+    required this.refundableDeposit,
+  });
+
+  final double initialDeposit;
+  final double unpaidRent;
+  final double finalLightBill;
+  final double repairDeductions;
+  final double totalDeductions;
+  final double refundableDeposit;
+}
+
+class BillingService {
+  BillingService({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+
+  static LightBillCalculation calculateLightBill({
+    required double prevReading,
+    required double currReading,
+    required double ratePerUnit,
+    bool isFlatBill = false,
+    double flatBillAmount = 0,
+  }) {
+    final units = math.max(0.0, currReading - prevReading);
+    if (isFlatBill) {
+      return LightBillCalculation(
+        unitsConsumed: units,
+        amount: math.max(0.0, flatBillAmount),
+      );
+    }
+    return LightBillCalculation(
+      unitsConsumed: units,
+      amount: units * ratePerUnit,
+    );
+  }
+
+  static DepositSettlementCalculation calculateSettlement({
+    required double initialDeposit,
+    required double unpaidRent,
+    required double finalLightBill,
+    required double repairDeductions,
+  }) {
+    final deductions = unpaidRent + finalLightBill + repairDeductions;
+    return DepositSettlementCalculation(
+      initialDeposit: initialDeposit,
+      unpaidRent: unpaidRent,
+      finalLightBill: finalLightBill,
+      repairDeductions: repairDeductions,
+      totalDeductions: deductions,
+      refundableDeposit: initialDeposit - deductions,
+    );
+  }
+
+  static bool isPrematureFirstCycleBill(
+    MonthlyBill bill,
+    Tenancy? tenancy, [
+    DateTime? now,
+  ]) {
+    if (tenancy == null) return false;
+    if (tenancy.hasFirstRentUnlocked(now)) return false;
+    return bill.amountPaid == 0 &&
+        bill.lightBillAmount == 0 &&
+        !bill.isPaid &&
+        bill.status != BillStatus.pendingApproval;
+  }
+
+  static RoomStatus computeEffectiveRoomStatus(
+    Room room,
+    MonthlyBill? currentBill, [
+    DateTime? now,
+  ]) {
+    if (room.status == RoomStatus.vacant) return RoomStatus.vacant;
+    if (room.status == RoomStatus.noticeGiven) return RoomStatus.noticeGiven;
+    if (currentBill == null) return room.status;
+
+    if (currentBill.isPaid) return RoomStatus.paid;
+    if (currentBill.status == BillStatus.pendingApproval) {
+      return RoomStatus.pendingApproval;
+    }
+    if (currentBill.isOverdue(now)) return RoomStatus.overdue;
+    return RoomStatus.due;
+  }
+
+  /// Idempotently generates monthly bills on/after the 1st of the month
+  /// for all active rooms in [property] when not yet created by Cloud Functions.
+  Future<void> ensureCurrentMonthBillsForProperty({
+    required Property property,
+    required List<Room> rooms,
+    DateTime? referenceDate,
+  }) async {
+    final now = referenceDate ?? DateTime.now();
+    final monthKey = AppDateUtils.billingMonthKey(now);
+
+    for (final room in rooms) {
+      if (room.isVacant || room.currentTenancyId == null) continue;
+      final tenancyId = room.currentTenancyId!;
+      final billId = '${tenancyId}_$monthKey';
+      final billRef = _firestore
+          .collection(AppConstants.monthlyBillsCollection)
+          .doc(billId);
+
+      final existing = await billRef.get();
+      if (existing.exists) continue;
+
+      final tenancySnap = await _firestore
+          .collection(AppConstants.tenanciesCollection)
+          .doc(tenancyId)
+          .get();
+      if (!tenancySnap.exists || tenancySnap.data() == null) continue;
+      final tenancy = Tenancy.fromMap(tenancySnap.data()!, docId: tenancySnap.id);
+      if (!tenancy.status.isCurrent) continue;
+      if (!tenancy.hasFirstRentUnlocked(now)) continue;
+
+      // Check previous month's approved carry-forward partial balance
+      final carryForward = await _findCarryForwardBalance(
+        tenancyId: tenancyId,
+        ownerId: property.ownerId,
+        currentDate: now,
+      );
+
+      final rate = property.rateForCategory(room.category);
+      final dueDate = AppDateUtils.billingDueDateForTenancyMonth(
+        anchorDate: tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate,
+        rentDueDay: tenancy.rentDueDay,
+        year: now.year,
+        month: now.month,
+      );
+      final totalPayable = tenancy.agreedMonthlyRent + carryForward;
+
+      final bill = MonthlyBill(
+        id: billId,
+        propertyId: property.id,
+        roomId: room.id,
+        roomNumber: room.roomNumber,
+        roomCategory: room.category,
+        tenancyId: tenancyId,
+        ownerId: property.ownerId,
+        tenantUid: tenancy.tenantUid,
+        tenantName: tenancy.tenantName,
+        tenantPhone: tenancy.tenantPhone,
+        billingMonth: monthKey,
+        baseRent: tenancy.agreedMonthlyRent,
+        carryForwardAmount: carryForward,
+        meterPrevReading: room.lastMeterReading,
+        meterCurrReading: room.lastMeterReading,
+        unitsConsumed: 0,
+        electricityRatePerUnit: rate,
+        lightBillAmount: 0,
+        lightBillStatus: LightBillStatus.awaitingReading,
+        totalPayable: totalPayable,
+        amountPaid: 0,
+        balancePending: totalPayable,
+        dueDate: dueDate,
+        status: BillStatus.awaitingReading,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await billRef.set(bill.toMap());
+    }
+  }
+
+  Future<double> _findCarryForwardBalance({
+    required String tenancyId,
+    required String ownerId,
+    required DateTime currentDate,
+  }) async {
+    final prevMonthDate = DateTime(currentDate.year, currentDate.month - 1, 1);
+    final prevMonthKey = AppDateUtils.billingMonthKey(prevMonthDate);
+    final prevBillId = '${tenancyId}_$prevMonthKey';
+
+    final prevBillSnap = await _firestore
+        .collection(AppConstants.monthlyBillsCollection)
+        .doc(prevBillId)
+        .get();
+    if (!prevBillSnap.exists || prevBillSnap.data() == null) return 0;
+
+    final prevBill = MonthlyBill.fromMap(prevBillSnap.data()!, docId: prevBillId);
+    if (prevBill.balancePending <= 0) return 0;
+
+    final reqSnap = await _firestore
+        .collection(AppConstants.partialRequestsCollection)
+        .where('owner_id', isEqualTo: ownerId)
+        .get();
+
+    for (final doc in reqSnap.docs) {
+      final req = PartialRequest.fromMap(doc.data(), docId: doc.id);
+      if (req.billId == prevBillId &&
+          req.approvedExtensionOption == ExtensionOption.carryForward &&
+          req.status.isApproved) {
+        return prevBill.balancePending;
+      }
+    }
+    return 0;
+  }
+}

@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isOwnerOf(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function matchesAuthPhone(phone) {
+      return isSignedIn()
+        && request.auth.token.phone_number != null
+        && request.auth.token.phone_number == phone;
+    }
+
+    // Users collection: private to each signed-in user
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isSignedIn() && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // Properties collection: public if listed, otherwise restricted to owner & active tenants
+    match /properties/{propertyId} {
+      allow read: if resource.data.is_public_listed == true
+        || isOwnerOf(resource.data.owner_id)
+        || (isSignedIn() && currentUserDoc().active_property_id == propertyId);
+      allow create: if isSignedIn() && request.resource.data.owner_id == request.auth.uid;
+      allow update, delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Rooms collection: vacant/notice_given public rooms visible on marketplace;
+    // occupied rooms visible only to owner and active/pre-approved tenant
+    match /rooms/{roomId} {
+      allow read: if (resource.data.is_public_listed == true
+          && resource.data.status in ['vacant', 'notice_given'])
+        || isOwnerOf(resource.data.owner_id)
+        || (isSignedIn() && (
+          resource.data.current_tenant_uid == request.auth.uid
+          || matchesAuthPhone(resource.data.current_tenant_phone)
+        ));
+
+      allow create: if isSignedIn() && request.resource.data.owner_id == request.auth.uid;
+
+      allow update: if isOwnerOf(resource.data.owner_id)
+        || (isSignedIn() && (
+          // Pre-approved tenant linking their UID on first OTP login
+          (matchesAuthPhone(resource.data.current_tenant_phone)
+            && request.resource.data.current_tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['current_tenant_uid', 'updated_at']))
+          // Active tenant submitting 1-month vacate notice
+          || (resource.data.current_tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'expected_vacate_date', 'updated_at'])
+            && request.resource.data.status == 'notice_given')
+        ));
+
+      allow delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Tenancies collection: multi-tenant access scoped to owner or assigned/pre-approved tenant
+    match /tenancies/{tenancyId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.tenant_uid == request.auth.uid
+        || (resource.data.is_pre_approved == true && matchesAuthPhone(resource.data.tenant_phone))
+      );
+
+      allow create: if isSignedIn() && request.resource.data.owner_id == request.auth.uid;
+
+      allow update: if isOwnerOf(resource.data.owner_id)
+        || (isSignedIn() && (
+          // Tenant claiming pre-approved tenancy on first OTP login
+          (resource.data.is_pre_approved == true
+            && matchesAuthPhone(resource.data.tenant_phone)
+            && request.resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['tenant_uid', 'is_phone_otp_verified', 'updated_at']))
+          // Active tenant signing off house rules or submitting 30-day vacate notice
+          || (resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['rules_accepted_at', 'status', 'vacate_notice_submitted_at', 'expected_vacate_date', 'updated_at']))
+          // Active tenant submitting security deposit payment proof
+          || (resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['deposit_payment_mode', 'deposit_payment_screenshot_url', 'deposit_payment_note', 'deposit_status', 'deposit_paid_at', 'deposit_rejection_reason', 'updated_at'])
+            && request.resource.data.deposit_status == 'pending_approval')
+        ));
+
+      allow delete: if false;
+    }
+
+    // Monthly Bills collection
+    match /monthly_bills/{billId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.tenant_uid == request.auth.uid
+        || matchesAuthPhone(resource.data.tenant_phone)
+      );
+
+      allow create: if isSignedIn() && (
+        request.resource.data.owner_id == request.auth.uid
+        || request.resource.data.tenant_uid == request.auth.uid
+      );
+
+      allow update: if isOwnerOf(resource.data.owner_id)
+        || (isSignedIn() && (
+          // Pre-approved tenant linking their UID to initial bill on first login
+          (matchesAuthPhone(resource.data.tenant_phone)
+            && request.resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['tenant_uid']))
+          // Active tenant uploading payment screenshot
+          || (resource.data.tenant_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['payment_mode', 'payment_screenshot_url', 'payment_note', 'status', 'paid_at', 'updated_at'])
+            && request.resource.data.status == 'pending_approval')
+        ));
+
+      allow delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Advance Partial Payment & Extension Requests
+    match /partial_requests/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.tenant_uid == request.auth.uid
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.tenant_uid == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow update: if isOwnerOf(resource.data.owner_id);
+      allow delete: if false;
+    }
+
+    // Property Rules & Regulations (readable publicly for unit listing preview)
+    match /property_rules/{ruleId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.owner_id == request.auth.uid;
+      allow update, delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Issues, Maintenance Complaints & Broadcast Notices
+    match /issues_notices/{itemId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.tenant_uid == request.auth.uid
+        || (resource.data.type == 'broadcast'
+          && currentUserDoc().active_property_id == resource.data.property_id)
+      );
+
+      allow create: if isSignedIn() && (
+        request.resource.data.owner_id == request.auth.uid
+        || request.resource.data.tenant_uid == request.auth.uid
+      );
+
+      allow update, delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Public Discovery Visit Inquiries
+    match /inquiries/{inquiryId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.seeker_uid == request.auth.uid
+      );
+
+      allow create: if isSignedIn()
+        && (request.resource.data.seeker_uid == null || request.resource.data.seeker_uid == request.auth.uid);
+
+      allow update, delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // Archived Move-Out Settlements
+    match /archived_settlements/{settlementId} {
+      allow read: if isSignedIn() && (
+        resource.data.owner_id == request.auth.uid
+        || resource.data.tenant_uid == request.auth.uid
+      );
+      allow create, update: if isSignedIn() && request.resource.data.owner_id == request.auth.uid;
+      allow delete: if isOwnerOf(resource.data.owner_id);
+    }
+
+    // FCM Notification Queue (written by clients, consumed & deleted by Cloud Functions)
+    match /notifications_queue/{notifId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if false;
+    }
+  }
+}

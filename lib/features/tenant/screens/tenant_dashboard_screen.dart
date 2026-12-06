@@ -1,0 +1,1099 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/constants/enums.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/billing_service.dart';
+import '../../../core/services/firestore_service.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/date_utils.dart';
+import '../../../models/models.dart';
+import '../../../widgets/broadcast_banner.dart';
+import '../../../widgets/language_selector.dart';
+import '../../../widgets/status_badge.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../discovery/screens/vacancy_finder_screen.dart';
+import 'partial_payment_request_screen.dart';
+import 'raise_issue_screen.dart';
+import 'submit_payment_screen.dart';
+import 'tenant_documents_screen.dart';
+import 'vacate_notice_screen.dart';
+
+class TenantDashboardScreen extends StatelessWidget {
+  const TenantDashboardScreen({
+    super.key,
+    required this.user,
+    required this.tenancy,
+  });
+
+  static final Set<String> _ensuredMonthKeys = <String>{};
+
+  final User user;
+  final Tenancy tenancy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final firestore = context.read<FirestoreService>();
+    final currentMonth = AppDateUtils.billingMonthKey(DateTime.now());
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.tr('tenant_dashboard'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              'Unit ${tenancy.roomNumber} • ${tenancy.roomCategory.value}',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+          ],
+        ),
+        actions: [
+          const LanguageSelectorButton(),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'finder') {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VacancyFinderScreen(
+                      currentUser: user,
+                      isEmbeddedBrowse: true,
+                    ),
+                  ),
+                );
+              } else if (v == 'logout') {
+                await context.read<AuthStateProvider>().signOut();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'finder',
+                child: Text(l10n.publicFinder),
+              ),
+              PopupMenuItem(
+                value: 'logout',
+                child: Text(l10n.logout),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: StreamBuilder<Property?>(
+        stream: firestore.watchProperty(tenancy.propertyId),
+        builder: (context, propSnap) {
+          final property = propSnap.data;
+
+          return StreamBuilder<List<MonthlyBill>>(
+            stream: firestore.watchTenancyBills(
+              tenancy.id,
+              tenantUid: user.id,
+            ),
+            builder: (context, billsSnap) {
+              final bills = billsSnap.data ?? const [];
+              final currentBill = bills.cast<MonthlyBill?>().firstWhere(
+                    (b) => b?.billingMonth == currentMonth,
+                    orElse: () => null,
+                  );
+              final rentUnlocked = tenancy.hasFirstRentUnlocked();
+
+              if (billsSnap.hasData &&
+                  property != null &&
+                  currentBill == null &&
+                  rentUnlocked) {
+                final ensureKey = '${tenancy.id}|$currentMonth';
+                if (_ensuredMonthKeys.add(ensureKey)) {
+                  Future.microtask(() async {
+                    try {
+                      await firestore.ensureCurrentMonthBillForTenancy(
+                        property: property,
+                        tenancy: tenancy,
+                      );
+                    } catch (_) {
+                      _ensuredMonthKeys.remove(ensureKey);
+                    }
+                  });
+                }
+              }
+
+              final isPrematurePlaceholder = currentBill != null &&
+                  BillingService.isPrematureFirstCycleBill(
+                    currentBill,
+                    tenancy,
+                  );
+              final showRentBillCard =
+                  currentBill != null && !isPrematurePlaceholder;
+
+              return StreamBuilder<List<PartialRequest>>(
+                stream: firestore.watchTenantPartialRequests(
+                  tenancy.id,
+                  tenantUid: user.id,
+                ),
+                builder: (context, partialSnap) {
+                  final partialRequests = partialSnap.data ?? const [];
+
+                  return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (property != null && property.hasActiveBroadcast) ...[
+                        BroadcastAlertBanner(
+                          title:
+                              property.activeBroadcastTitle ?? 'Owner Notice',
+                          message: property.activeBroadcastMessage!,
+                          sentAt: property.activeBroadcastAt,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (tenancy.status == TenancyStatus.noticeGiven &&
+                          tenancy.expectedVacateDate != null) ...[
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDBEAFE),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF2563EB)),
+                          ),
+                          child: Text(
+                            '1-Month Vacate Notice Active — Expected Vacate Date: ${AppDateUtils.formatDate(tenancy.expectedVacateDate)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E40AF),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      _PaymentJourneyBanner(
+                        tenancy: tenancy,
+                        rentUnlocked: rentUnlocked || showRentBillCard,
+                      ),
+                      const SizedBox(height: 14),
+                      if (tenancy.agreedSecurityDeposit > 0) ...[
+                        _TenantDepositCard(tenancy: tenancy),
+                        const SizedBox(height: 14),
+                      ],
+                      if (showRentBillCard)
+                        _TenantBillCard(
+                          bill: currentBill,
+                          l10n: l10n,
+                        )
+                      else if (!rentUnlocked)
+                        _UpcomingFirstRentCard(tenancy: tenancy)
+                      else
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Preparing this month\'s rent + light bill...',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (partialRequests.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _LatestPartialRequestStatusCard(
+                          request: partialRequests.first,
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      _TenantQuickMenuGrid(
+                        tenancy: tenancy,
+                        property: property,
+                        bills: bills,
+                        l10n: l10n,
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TenantBillCard extends StatelessWidget {
+  const _TenantBillCard({
+    required this.bill,
+    required this.l10n,
+  });
+
+  final MonthlyBill bill;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final overdueDays = bill.overdueDays();
+    final canPartial = bill.canRequestPartialExtension();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Rent + Light Bill (${AppDateUtils.formatBillingMonth(bill.billingMonth)})',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                StatusBadge(
+                  label: bill.status.value.toUpperCase(),
+                  color: bill.isPaid
+                      ? const Color(0xFF16A34A)
+                      : (overdueDays > 0
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF1E3A8A)),
+                ),
+              ],
+            ),
+            if (overdueDays > 0) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFDC2626)),
+                ),
+                child: Text(
+                  'Overdue by $overdueDays Days',
+                  style: const TextStyle(
+                    color: Color(0xFFB91C1C),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+            if (bill.status == BillStatus.rejected &&
+                bill.rejectionReason != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Payment Rejected: ${bill.rejectionReason}',
+                  style: const TextStyle(
+                    color: Color(0xFF92400E),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  _line(l10n.tr('base_rent'), CurrencyFormatter.format(bill.baseRent)),
+                  if (bill.carryForwardAmount > 0)
+                    _line(
+                      'Carry Forward Balance',
+                      CurrencyFormatter.format(bill.carryForwardAmount),
+                    ),
+                  _line(
+                    '${l10n.tr('light_bill')} (${bill.meterPrevReading.toStringAsFixed(0)} → ${bill.meterCurrReading.toStringAsFixed(0)} = ${bill.unitsConsumed.toStringAsFixed(0)} units)',
+                    bill.lightBillStatus == LightBillStatus.awaitingReading
+                        ? 'Awaiting Owner Reading'
+                        : CurrencyFormatter.format(bill.lightBillAmount),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: bill.balancePending > 0
+                    ? const Color(0xFFFEF2F2)
+                    : const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: bill.balancePending > 0
+                      ? const Color(0xFFFECACA)
+                      : const Color(0xFFBBF7D0),
+                ),
+              ),
+              child: Column(
+                children: [
+                  _line(
+                    l10n.tr('total_payable'),
+                    CurrencyFormatter.format(bill.totalPayable),
+                    bold: true,
+                  ),
+                  if (bill.amountPaid > 0)
+                    _line('Paid So Far', CurrencyFormatter.format(bill.amountPaid)),
+                  const Divider(height: 14),
+                  _line(
+                    'Balance Pending',
+                    CurrencyFormatter.format(bill.balancePending),
+                    bold: true,
+                    valColor: bill.balancePending > 0
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF16A34A),
+                  ),
+                  const SizedBox(height: 2),
+                  _line(
+                    bill.extendedDueDate != null
+                        ? 'Extended Due Date'
+                        : l10n.tr('due_date'),
+                    AppDateUtils.formatDate(bill.effectiveDueDate),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (bill.lightBillStatus == LightBillStatus.awaitingReading &&
+                !bill.isPaid &&
+                bill.status != BillStatus.pendingApproval) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.electric_meter_outlined,
+                      size: 18,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Electricity meter reading is pending owner update. You can pay your Base Rent now.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E3A8A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (!bill.isPaid &&
+                bill.status != BillStatus.pendingApproval &&
+                bill.balancePending > 0.01)
+              ElevatedButton.icon(
+                icon: const Icon(Icons.payment_rounded),
+                label: Text(
+                  bill.lightBillStatus == LightBillStatus.ready
+                      ? 'Pay Rent + Light Bill (${CurrencyFormatter.format(bill.balancePending)})'
+                      : 'Pay Monthly Rent (${CurrencyFormatter.format(bill.balancePending)})',
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SubmitPaymentScreen(bill: bill),
+                  ),
+                ),
+              )
+            else if (bill.status == BillStatus.pendingApproval)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFF59E0B)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.hourglass_top_rounded,
+                        size: 18, color: Color(0xFFB45309)),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Rent Payment Under Owner Verification',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (bill.isPaid)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_rounded,
+                        size: 18, color: Color(0xFF16A34A)),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Monthly Rent Paid & Verified',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF166534),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (!bill.isPaid) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.schedule_send_outlined),
+                label: Text(
+                  canPartial
+                      ? l10n.requestPartialPayment
+                      : 'Advance Partial Payment (Available >= 5 days before due date)',
+                ),
+                onPressed: canPartial
+                    ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                PartialPaymentRequestScreen(bill: bill),
+                          ),
+                        )
+                    : null,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String k, String v, {bool bold = false, Color? valColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(k, style: const TextStyle(color: Color(0xFF475569))),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            v,
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              fontSize: bold ? 16 : 13.5,
+              color: valColor ?? const Color(0xFF0F172A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentJourneyBanner extends StatelessWidget {
+  const _PaymentJourneyBanner({
+    required this.tenancy,
+    required this.rentUnlocked,
+  });
+
+  final Tenancy tenancy;
+  final bool rentUnlocked;
+
+  @override
+  Widget build(BuildContext context) {
+    final depositDone = tenancy.isDepositPaid;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'How Your Payments Work',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _StepPill(
+                  step: '1. At Entry',
+                  label: 'Security Deposit',
+                  statusText: depositDone ? 'Paid ✓' : 'Pay First',
+                  active: !depositDone,
+                  done: depositDone,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: Colors.white54,
+                  size: 16,
+                ),
+              ),
+              Expanded(
+                child: _StepPill(
+                  step: '2. After 30 Days',
+                  label: 'Rent + Light Bill',
+                  statusText: rentUnlocked
+                      ? 'Active Now'
+                      : (!depositDone
+                          ? '30d After Deposit'
+                          : 'Due ${AppDateUtils.formatDate(tenancy.firstRentEligibleDate)}'),
+                  active: rentUnlocked,
+                  done: false,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepPill extends StatelessWidget {
+  const _StepPill({
+    required this.step,
+    required this.label,
+    required this.statusText,
+    required this.active,
+    required this.done,
+  });
+
+  final String step;
+  final String label;
+  final String statusText;
+  final bool active;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = done
+        ? const Color(0xFF34D399)
+        : (active ? const Color(0xFFFDE68A) : Colors.white70);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active
+              ? color.withValues(alpha: 0.7)
+              : Colors.white.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            step,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            statusText,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpcomingFirstRentCard extends StatelessWidget {
+  const _UpcomingFirstRentCard({required this.tenancy});
+
+  final Tenancy tenancy;
+
+  @override
+  Widget build(BuildContext context) {
+    final waitingDeposit =
+        tenancy.agreedSecurityDeposit > 0 && !tenancy.isDepositPaid;
+    final unlockDate = tenancy.firstRentEligibleDate;
+    final daysLeft = AppDateUtils.daysUntilDue(unlockDate).clamp(1, 365);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Step 2: Monthly Rent + Light Bill',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                StatusBadge(
+                  label: waitingDeposit ? 'After Deposit' : 'In $daysLeft Days',
+                  color: const Color(0xFF1E3A8A),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    waitingDeposit
+                        ? 'First complete Step 1 (Security Deposit). Once your deposit is paid and confirmed, your 30-day rent cycle begins. Room Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Light Bill will be due after 30 days (overdue starts only the next day if unpaid).'
+                        : 'Security Deposit is paid! No rent is overdue right now. Your Monthly Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Electricity Light Bill opens after 30 days on ${AppDateUtils.formatDate(unlockDate)} (overdue notice starts only from the next day if unpaid).',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF475569),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TenantDepositCard extends StatelessWidget {
+  const _TenantDepositCard({required this.tenancy});
+
+  final Tenancy tenancy;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPaid = tenancy.isDepositPaid;
+    final isPending =
+        tenancy.depositStatus == DepositPaymentStatus.pendingApproval;
+    final isRejected = tenancy.depositStatus == DepositPaymentStatus.rejected;
+
+    if (isPaid) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.shield_rounded,
+                  color: Color(0xFF16A34A),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Move-In Security Deposit',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      '${CurrencyFormatter.format(tenancy.agreedSecurityDeposit)} verified & held',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF16A34A),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const StatusBadge(label: 'PAID', color: Color(0xFF16A34A)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: isPending
+                  ? const Color(0xFFD97706)
+                  : const Color(0xFF0F766E),
+              width: 5,
+            ),
+          ),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Move-In Security Deposit',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                StatusBadge(
+                  label: tenancy.depositStatus.label.toUpperCase(),
+                  color: isPending
+                      ? const Color(0xFFD97706)
+                      : (isRejected
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF0F766E)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Deposit Due: ${CurrencyFormatter.format(tenancy.depositBalancePending)}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F766E),
+              ),
+            ),
+            if (isRejected && tenancy.depositRejectionReason != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Rejected: ${tenancy.depositRejectionReason}',
+                  style: const TextStyle(
+                    color: Color(0xFF92400E),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (isPending)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFF59E0B)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.hourglass_top_rounded,
+                        size: 18, color: Color(0xFFB45309)),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Deposit Payment Under Owner Verification',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F766E),
+                ),
+                icon: const Icon(Icons.shield_outlined),
+                label: Text(
+                  'Pay Security Deposit (${CurrencyFormatter.format(tenancy.depositBalancePending)})',
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        SubmitPaymentScreen.deposit(tenancy: tenancy),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LatestPartialRequestStatusCard extends StatelessWidget {
+  const _LatestPartialRequestStatusCard({required this.request});
+
+  final PartialRequest request;
+
+  @override
+  Widget build(BuildContext context) {
+    final (accent, icon) = switch (request.status) {
+      PartialRequestStatus.approved ||
+      PartialRequestStatus.modifiedApproved =>
+        (
+          const Color(0xFF16A34A),
+          Icons.check_circle_rounded,
+        ),
+      PartialRequestStatus.declined => (
+          const Color(0xFFDC2626),
+          Icons.cancel_rounded,
+        ),
+      PartialRequestStatus.pending => (
+          const Color(0xFFD97706),
+          Icons.schedule_rounded,
+        ),
+    };
+    return Card(
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: accent, width: 4)),
+        ),
+        child: ListTile(
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          title: Text(
+            'Partial Extension (${AppDateUtils.formatBillingMonth(request.billingMonth)}): ${request.status.value.toUpperCase()}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+          ),
+          subtitle: Text(
+            request.approvedExtendedDueDate != null
+                ? 'Extended Due Date: ${AppDateUtils.formatDate(request.approvedExtendedDueDate)}'
+                : 'Plan: ${request.requestedExtensionOption.label}',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TenantQuickMenuGrid extends StatelessWidget {
+  const _TenantQuickMenuGrid({
+    required this.tenancy,
+    required this.property,
+    required this.bills,
+    required this.l10n,
+  });
+
+  final Tenancy tenancy;
+  final Property? property;
+  final List<MonthlyBill> bills;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Tenant Services',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TenantServiceTile(
+          icon: Icons.build_circle_outlined,
+          accentColor: const Color(0xFFD97706),
+          title: l10n.raiseIssue,
+          subtitle: 'Report maintenance, water, or electrical issues',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => RaiseIssueScreen(tenancy: tenancy),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TenantServiceTile(
+          icon: Icons.folder_shared_outlined,
+          accentColor: const Color(0xFF1E3A8A),
+          title: l10n.myDocuments,
+          subtitle: 'View rental agreement, ID proof & paid receipts',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TenantDocumentsScreen(
+                tenancy: tenancy,
+                bills: bills,
+              ),
+            ),
+          ),
+        ),
+        if (tenancy.status != TenancyStatus.noticeGiven) ...[
+          const SizedBox(height: 10),
+          _TenantServiceTile(
+            icon: Icons.event_busy_outlined,
+            accentColor: const Color(0xFF2563EB),
+            title: l10n.submitVacateNotice,
+            subtitle: 'Notify owner 30 days in advance before move-out',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => VacateNoticeScreen(tenancy: tenancy),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TenantServiceTile extends StatelessWidget {
+  const _TenantServiceTile({
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: accentColor, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: accentColor.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
