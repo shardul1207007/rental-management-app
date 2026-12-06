@@ -15,6 +15,7 @@ class Property {
     this.longitude,
     required this.residentialElectricityRate,
     required this.commercialElectricityRate,
+    this.defaultRentGraceDaysAfterDeposit = 5,
     this.isPublicListed = true,
     this.showOwnerPhonePublicly = false,
     this.activeBroadcastTitle,
@@ -38,6 +39,7 @@ class Property {
   final double? longitude;
   final double residentialElectricityRate;
   final double commercialElectricityRate;
+  final int defaultRentGraceDaysAfterDeposit;
   final bool isPublicListed;
   final bool showOwnerPhonePublicly;
   final String? activeBroadcastTitle;
@@ -75,6 +77,10 @@ class Property {
           ModelParseUtils.parseDouble(map['residential_electricity_rate'], 9.0),
       commercialElectricityRate:
           ModelParseUtils.parseDouble(map['commercial_electricity_rate'], 12.0),
+      defaultRentGraceDaysAfterDeposit: ModelParseUtils.parseInt(
+        map['default_rent_grace_days_after_deposit'],
+        5,
+      ).clamp(0, 30),
       isPublicListed: map['is_public_listed'] as bool? ?? true,
       showOwnerPhonePublicly: map['show_owner_phone_publicly'] as bool? ?? false,
       activeBroadcastTitle: map['active_broadcast_title'] as String?,
@@ -103,6 +109,7 @@ class Property {
       'longitude': longitude,
       'residential_electricity_rate': residentialElectricityRate,
       'commercial_electricity_rate': commercialElectricityRate,
+      'default_rent_grace_days_after_deposit': defaultRentGraceDaysAfterDeposit,
       'is_public_listed': isPublicListed,
       'show_owner_phone_publicly': showOwnerPhonePublicly,
       'active_broadcast_title': activeBroadcastTitle,
@@ -128,6 +135,7 @@ class Property {
     double? longitude,
     double? residentialElectricityRate,
     double? commercialElectricityRate,
+    int? defaultRentGraceDaysAfterDeposit,
     bool? isPublicListed,
     bool? showOwnerPhonePublicly,
     String? activeBroadcastTitle,
@@ -154,6 +162,8 @@ class Property {
           residentialElectricityRate ?? this.residentialElectricityRate,
       commercialElectricityRate:
           commercialElectricityRate ?? this.commercialElectricityRate,
+      defaultRentGraceDaysAfterDeposit: defaultRentGraceDaysAfterDeposit ??
+          this.defaultRentGraceDaysAfterDeposit,
       isPublicListed: isPublicListed ?? this.isPublicListed,
       showOwnerPhonePublicly:
           showOwnerPhonePublicly ?? this.showOwnerPhonePublicly,

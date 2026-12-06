@@ -36,7 +36,6 @@ class TenantDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final firestore = context.read<FirestoreService>();
-    final currentMonth = AppDateUtils.billingMonthKey(DateTime.now());
 
     return Scaffold(
       appBar: AppBar(
@@ -95,17 +94,19 @@ class TenantDashboardScreen extends StatelessWidget {
             ),
             builder: (context, billsSnap) {
               final bills = billsSnap.data ?? const [];
-              final currentBill = bills.cast<MonthlyBill?>().firstWhere(
-                    (b) => b?.billingMonth == currentMonth,
-                    orElse: () => null,
-                  );
+              final currentBill = BillingService.selectActiveBillForTenancy(
+                tenancy,
+                bills,
+              );
               final rentUnlocked = tenancy.hasFirstRentUnlocked();
 
               if (billsSnap.hasData &&
                   property != null &&
                   currentBill == null &&
                   rentUnlocked) {
-                final ensureKey = '${tenancy.id}|$currentMonth';
+                final cycleKey = tenancy.currentCycleBillId() ??
+                    AppDateUtils.billingMonthKey(DateTime.now());
+                final ensureKey = '${tenancy.id}|$cycleKey';
                 if (_ensuredMonthKeys.add(ensureKey)) {
                   Future.microtask(() async {
                     try {
@@ -120,13 +121,7 @@ class TenantDashboardScreen extends StatelessWidget {
                 }
               }
 
-              final isPrematurePlaceholder = currentBill != null &&
-                  BillingService.isPrematureFirstCycleBill(
-                    currentBill,
-                    tenancy,
-                  );
-              final showRentBillCard =
-                  currentBill != null && !isPrematurePlaceholder;
+              final showRentBillCard = currentBill != null;
 
               return StreamBuilder<List<PartialRequest>>(
                 stream: firestore.watchTenantPartialRequests(
@@ -170,6 +165,7 @@ class TenantDashboardScreen extends StatelessWidget {
                       _PaymentJourneyBanner(
                         tenancy: tenancy,
                         rentUnlocked: rentUnlocked || showRentBillCard,
+                        currentCyclePaid: currentBill?.isPaid ?? false,
                       ),
                       const SizedBox(height: 14),
                       if (tenancy.agreedSecurityDeposit > 0) ...[
@@ -179,6 +175,7 @@ class TenantDashboardScreen extends StatelessWidget {
                       if (showRentBillCard)
                         _TenantBillCard(
                           bill: currentBill,
+                          tenancy: tenancy,
                           l10n: l10n,
                         )
                       else if (!rentUnlocked)
@@ -234,10 +231,12 @@ class TenantDashboardScreen extends StatelessWidget {
 class _TenantBillCard extends StatelessWidget {
   const _TenantBillCard({
     required this.bill,
+    required this.tenancy,
     required this.l10n,
   });
 
   final MonthlyBill bill;
+  final Tenancy tenancy;
   final AppLocalizations l10n;
 
   @override
@@ -454,7 +453,7 @@ class _TenantBillCard extends StatelessWidget {
                   ],
                 ),
               )
-            else if (bill.isPaid)
+            else if (bill.isPaid) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -480,6 +479,36 @@ class _TenantBillCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.infoBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.infoBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.event_repeat_rounded,
+                      size: 17,
+                      color: AppTheme.primaryIndigo,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Next Monthly Rent (+ Light Bill) unlocks 30 days from stay on ${AppDateUtils.formatDate(tenancy.nextRentUnlockDate())}.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.infoInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (!bill.isPaid) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -533,14 +562,18 @@ class _PaymentJourneyBanner extends StatelessWidget {
   const _PaymentJourneyBanner({
     required this.tenancy,
     required this.rentUnlocked,
+    required this.currentCyclePaid,
   });
 
   final Tenancy tenancy;
   final bool rentUnlocked;
+  final bool currentCyclePaid;
 
   @override
   Widget build(BuildContext context) {
     final depositDone = tenancy.isDepositPaid;
+    final cycleNum = (tenancy.currentCycleIndex() ?? 0) + 1;
+    final nextDate = tenancy.nextRentUnlockDate();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -564,31 +597,54 @@ class _PaymentJourneyBanner extends StatelessWidget {
             children: [
               Expanded(
                 child: _StepPill(
-                  step: '1. At Entry',
-                  label: 'Security Deposit',
+                  step: '1. Booking',
+                  label: 'Deposit',
                   statusText: depositDone ? 'Paid ✓' : 'Pay First',
                   active: !depositDone,
                   done: depositDone,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Icon(
                   Icons.arrow_forward_rounded,
                   color: AppTheme.creamHighlight.withValues(alpha: 0.75),
-                  size: 16,
+                  size: 14,
                 ),
               ),
               Expanded(
                 child: _StepPill(
-                  step: '2. After 30 Days',
-                  label: 'Rent + Light Bill',
-                  statusText: rentUnlocked
-                      ? 'Active Now'
-                      : (!depositDone
-                          ? '30d After Deposit'
-                          : 'Due ${AppDateUtils.formatDate(tenancy.firstRentEligibleDate)}'),
-                  active: rentUnlocked,
+                  step: '2. Day 1 Stay',
+                  label: '1st Rent',
+                  statusText: !tenancy.hasMovedIn
+                      ? 'On Move-In'
+                      : (currentCyclePaid
+                          ? 'Paid ✓'
+                          : (rentUnlocked
+                              ? 'Pay Now'
+                              : AppDateUtils.formatDate(
+                                  tenancy.firstRentEligibleDate,
+                                ))),
+                  active: rentUnlocked && !currentCyclePaid,
+                  done: currentCyclePaid || cycleNum > 1,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppTheme.creamHighlight.withValues(alpha: 0.75),
+                  size: 14,
+                ),
+              ),
+              Expanded(
+                child: _StepPill(
+                  step: '3. +30 Days',
+                  label: 'Next Rent',
+                  statusText: !tenancy.hasMovedIn
+                      ? '30d After Stay'
+                      : AppDateUtils.formatDate(nextDate),
+                  active: false,
                   done: false,
                 ),
               ),
@@ -673,10 +729,20 @@ class _UpcomingFirstRentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waitingDeposit =
-        tenancy.agreedSecurityDeposit > 0 && !tenancy.isDepositPaid;
+    final waitingDeposit = tenancy.isWaitingForDeposit;
+    final waitingMoveIn = tenancy.isWaitingForMoveIn;
     final unlockDate = tenancy.firstRentEligibleDate;
-    final daysLeft = AppDateUtils.daysUntilDue(unlockDate).clamp(1, 365);
+    final badgeLabel = waitingDeposit
+        ? 'After Deposit'
+        : (waitingMoveIn
+            ? 'Awaiting Move-In'
+            : 'Move-In ${AppDateUtils.formatDate(unlockDate)}');
+    final descriptionText = waitingDeposit
+        ? 'First pay your Security Deposit. Then when you officially come to live in the room (typically 2–3 days later), your 1st Month Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) opens on Day 1 staying, and the next rent comes after 30 days.'
+        : (waitingMoveIn
+            ? 'Security Deposit is paid ✓! No rent is due or overdue right now while waiting to move in. From the first day you officially come to stay in Unit ${tenancy.roomNumber}, your 1st Month Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) opens right away, and the next rent will be after 30 days.'
+            : 'Security Deposit is paid ✓! Your official stay starts on ${AppDateUtils.formatDate(unlockDate)}. 1st Month Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) unlocks on that stay day, and your next rent follows 30 days later.');
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -687,7 +753,7 @@ class _UpcomingFirstRentCard extends StatelessWidget {
               children: [
                 const Expanded(
                   child: Text(
-                    'Step 2: Monthly Rent + Light Bill',
+                    'Step 2: 1st Month Rent (From Stay Day)',
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
@@ -696,7 +762,7 @@ class _UpcomingFirstRentCard extends StatelessWidget {
                   ),
                 ),
                 StatusBadge(
-                  label: waitingDeposit ? 'After Deposit' : 'In $daysLeft Days',
+                  label: badgeLabel,
                   color: AppTheme.primaryIndigo,
                 ),
               ],
@@ -713,9 +779,7 @@ class _UpcomingFirstRentCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    waitingDeposit
-                        ? 'First complete Step 1 (Security Deposit). Once your deposit is paid and confirmed, your 30-day rent cycle begins. Room Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Light Bill will be due after 30 days (overdue starts only the next day if unpaid).'
-                        : 'Security Deposit is paid! No rent is overdue right now. Your Monthly Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Electricity Light Bill opens after 30 days on ${AppDateUtils.formatDate(unlockDate)} (overdue notice starts only from the next day if unpaid).',
+                    descriptionText,
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppTheme.textMuted,

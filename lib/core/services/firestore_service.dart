@@ -481,6 +481,7 @@ class FirestoreService {
     required String emergencyContactPhone,
     required DateTime agreementStartDate,
     required DateTime agreementExpiryDate,
+    DateTime? moveInDate,
     required int rentDueDay,
     required double agreedMonthlyRent,
     required double agreedSecurityDeposit,
@@ -520,6 +521,7 @@ class FirestoreService {
           AppValidators.normalizePhone(emergencyContactPhone),
       agreementStartDate: agreementStartDate,
       agreementExpiryDate: agreementExpiryDate,
+      moveInDate: moveInDate == null ? null : AppDateUtils.dateOnly(moveInDate),
       rentDueDay: rentDueDay,
       agreedMonthlyRent: agreedMonthlyRent,
       agreedSecurityDeposit: agreedSecurityDeposit,
@@ -565,21 +567,17 @@ class FirestoreService {
       'updated_at': FieldValue.serverTimestamp(),
     });
 
-    // Generate 1st month bill only once 1 full month has elapsed from move-in.
-    // For move-in day, tenant pays Security Deposit first; rent + light bill unlocks after 1 month.
+    // Generate 1st month bill only when Deposit is cleared AND tenant has
+    // officially moved in (Day 1 staying = 1st month rent; next rent after 30 days).
     if (rentUnlocked) {
-      final monthKey = AppDateUtils.billingMonthKey(now);
-      final billId = '${tenancyRef.id}_$monthKey';
+      final cycleStart = tenancy.currentCycleStartDate(now)!;
+      final billId = tenancy.currentCycleBillId(now)!;
+      final dueDate = tenancy.currentCycleDueDate(now)!;
+      final monthKey = AppDateUtils.billingMonthKey(cycleStart);
       final billRef = _firestore
           .collection(AppConstants.monthlyBillsCollection)
           .doc(billId);
       final rate = property.rateForCategory(room.category);
-      final dueDate = AppDateUtils.billingDueDateForTenancyMonth(
-        anchorDate: tenancy.depositPaidAnchorDate ?? agreementStartDate,
-        rentDueDay: rentDueDay,
-        year: now.year,
-        month: now.month,
-      );
 
       final initialBill = MonthlyBill(
         id: billId,
@@ -800,6 +798,26 @@ class FirestoreService {
   // ---------------------------------------------------------------------------
   // BILLING, METER READINGS & PAYMENT VERIFICATION
   // ---------------------------------------------------------------------------
+
+  Stream<List<MonthlyBill>> watchPropertyBills({
+    required String propertyId,
+    String? ownerId,
+  }) {
+    final uid = ownerId ?? fb_auth.FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return Stream.value(const []);
+    return _firestore
+        .collection(AppConstants.monthlyBillsCollection)
+        .where('owner_id', isEqualTo: uid)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => MonthlyBill.fromMap(d.data(), docId: d.id))
+          .where((b) => b.propertyId == propertyId)
+          .toList();
+      list.sort((a, b) => b.dueDate.compareTo(a.dueDate));
+      return list;
+    });
+  }
 
   Stream<List<MonthlyBill>> watchPropertyBillsForMonth({
   required String propertyId,
@@ -1053,6 +1071,14 @@ class FirestoreService {
         tenancy.depositPaidAmount + paid,
       );
       final remaining = math.max(0.0, tenancy.agreedSecurityDeposit - newTotalPaid);
+      final updatedTenancy = tenancy.copyWith(
+        depositPaidAmount: newTotalPaid,
+        depositStatus: remaining <= 0.01
+            ? DepositPaymentStatus.paid
+            : DepositPaymentStatus.unpaid,
+        depositVerifiedAt: now,
+      );
+
       final batch = _firestore.batch();
       batch.update(tenancyRef, {
         'deposit_paid_amount': newTotalPaid,
@@ -1063,32 +1089,85 @@ class FirestoreService {
         'deposit_rejection_reason': null,
         'updated_at': FieldValue.serverTimestamp(),
       });
-      if (remaining <= 0.01 && !tenancy.hasFirstRentUnlocked(now)) {
+      if (remaining <= 0.01) {
         final roomRef = _firestore
             .collection(AppConstants.roomsCollection)
             .doc(tenancy.roomId);
         final roomSnap = await roomRef.get();
         final currentStatus =
             RoomStatus.fromString(roomSnap.data()?['status'] as String?);
-        if (currentStatus != RoomStatus.noticeGiven) {
-          batch.update(roomRef, {
-            'status': RoomStatus.paid.value,
-            'updated_at': FieldValue.serverTimestamp(),
-          });
-        }
-        // Clear any premature Day-1 rent bill created before deposit + 30 days
-        final billsSnap = await _firestore
-            .collection(AppConstants.monthlyBillsCollection)
-            .where('owner_id', isEqualTo: tenancy.ownerId)
-            .get();
-        for (final doc in billsSnap.docs) {
-          final b = MonthlyBill.fromMap(doc.data(), docId: doc.id);
-          if (b.tenancyId == tenancy.id &&
-              b.amountPaid == 0 &&
-              b.lightBillAmount == 0 &&
-              !b.isPaid &&
-              b.status != BillStatus.pendingApproval) {
-            batch.delete(doc.reference);
+        if (updatedTenancy.hasFirstRentUnlocked(now)) {
+          if (currentStatus != RoomStatus.noticeGiven) {
+            batch.update(roomRef, {
+              'status': RoomStatus.due.value,
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+          }
+          // Generate Cycle 1 rent immediately if tenant has already moved in
+          final cycleStart = updatedTenancy.currentCycleStartDate(now)!;
+          final billId = updatedTenancy.currentCycleBillId(now)!;
+          final dueDate = updatedTenancy.currentCycleDueDate(now)!;
+          final billRef = _firestore
+              .collection(AppConstants.monthlyBillsCollection)
+              .doc(billId);
+          final existingBill = await billRef.get();
+          if (!existingBill.exists) {
+            final propSnap = await _firestore
+                .collection(AppConstants.propertiesCollection)
+                .doc(tenancy.propertyId)
+                .get();
+            final propData = propSnap.data();
+            final prop = propData == null
+                ? null
+                : Property.fromMap(propData, docId: propSnap.id);
+            final rate = prop?.rateForCategory(tenancy.roomCategory) ?? 9;
+            final bill = MonthlyBill(
+              id: billId,
+              propertyId: tenancy.propertyId,
+              roomId: tenancy.roomId,
+              roomNumber: tenancy.roomNumber,
+              roomCategory: tenancy.roomCategory,
+              tenancyId: tenancy.id,
+              ownerId: tenancy.ownerId,
+              tenantUid: tenancy.tenantUid,
+              tenantName: tenancy.tenantName,
+              tenantPhone: tenancy.tenantPhone,
+              billingMonth: AppDateUtils.billingMonthKey(cycleStart),
+              baseRent: tenancy.agreedMonthlyRent,
+              meterPrevReading: tenancy.openingMeterReading,
+              meterCurrReading: tenancy.openingMeterReading,
+              electricityRatePerUnit: rate,
+              lightBillStatus: LightBillStatus.awaitingReading,
+              totalPayable: tenancy.agreedMonthlyRent,
+              balancePending: tenancy.agreedMonthlyRent,
+              dueDate: dueDate,
+              status: BillStatus.awaitingReading,
+              createdAt: now,
+              updatedAt: now,
+            );
+            batch.set(billRef, bill.toMap());
+          }
+        } else {
+          if (currentStatus != RoomStatus.noticeGiven) {
+            batch.update(roomRef, {
+              'status': RoomStatus.paid.value,
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+          }
+          // Clear any premature Day-1 rent bill created before official move-in
+          final billsSnap = await _firestore
+              .collection(AppConstants.monthlyBillsCollection)
+              .where('owner_id', isEqualTo: tenancy.ownerId)
+              .get();
+          for (final doc in billsSnap.docs) {
+            final b = MonthlyBill.fromMap(doc.data(), docId: doc.id);
+            if (b.tenancyId == tenancy.id &&
+                b.amountPaid == 0 &&
+                b.lightBillAmount == 0 &&
+                !b.isPaid &&
+                b.status != BillStatus.pendingApproval) {
+              batch.delete(doc.reference);
+            }
           }
         }
       }
@@ -1110,9 +1189,93 @@ class FirestoreService {
               ? 'Deposit Verified (${tenancy.roomNumber})'
               : 'Deposit Proof Rejected (${tenancy.roomNumber})',
           body: approve
-              ? 'Your security deposit payment has been verified by the owner.'
+              ? (tenancy.hasMovedIn
+                  ? 'Your security deposit is verified. Your 1st month rent is now open.'
+                  : 'Your security deposit is verified! 1st month rent starts from the day you move in.')
               : 'Reason: ${rejectionReason ?? 'Please re-submit your deposit receipt.'}',
           data: {'tenancy_id': tenancy.id, 'type': 'deposit_verified'},
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> confirmTenantMoveIn({
+    required Property property,
+    required Room room,
+    required Tenancy tenancy,
+    DateTime? moveInDate,
+  }) async {
+    final now = DateTime.now();
+    final stayDate = AppDateUtils.dateOnly(moveInDate ?? now);
+    final updatedTenancy = tenancy.copyWith(moveInDate: stayDate);
+
+    final batch = _firestore.batch();
+    final tenancyRef =
+        _firestore.collection(AppConstants.tenanciesCollection).doc(tenancy.id);
+    batch.update(tenancyRef, {
+      'move_in_date': Timestamp.fromDate(stayDate),
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+
+    if (updatedTenancy.hasFirstRentUnlocked(now)) {
+      final cycleStart = updatedTenancy.currentCycleStartDate(now)!;
+      final billId = updatedTenancy.currentCycleBillId(now)!;
+      final dueDate = updatedTenancy.currentCycleDueDate(now)!;
+      final billRef = _firestore
+          .collection(AppConstants.monthlyBillsCollection)
+          .doc(billId);
+      final existingBill = await billRef.get();
+      if (!existingBill.exists) {
+        final rate = property.rateForCategory(room.category);
+        final bill = MonthlyBill(
+          id: billId,
+          propertyId: property.id,
+          roomId: room.id,
+          roomNumber: room.roomNumber,
+          roomCategory: room.category,
+          tenancyId: tenancy.id,
+          ownerId: tenancy.ownerId,
+          tenantUid: tenancy.tenantUid,
+          tenantName: tenancy.tenantName,
+          tenantPhone: tenancy.tenantPhone,
+          billingMonth: AppDateUtils.billingMonthKey(cycleStart),
+          baseRent: tenancy.agreedMonthlyRent,
+          meterPrevReading: room.lastMeterReading,
+          meterCurrReading: room.lastMeterReading,
+          electricityRatePerUnit: rate,
+          lightBillStatus: LightBillStatus.awaitingReading,
+          totalPayable: tenancy.agreedMonthlyRent,
+          balancePending: tenancy.agreedMonthlyRent,
+          dueDate: dueDate,
+          status: BillStatus.awaitingReading,
+          createdAt: now,
+          updatedAt: now,
+        );
+        batch.set(billRef, bill.toMap());
+      }
+
+      if (room.status != RoomStatus.noticeGiven) {
+        batch.update(
+          _firestore.collection(AppConstants.roomsCollection).doc(room.id),
+          {
+            'status': RoomStatus.due.value,
+            'updated_at': FieldValue.serverTimestamp(),
+          },
+        );
+      }
+    }
+
+    await batch.commit();
+
+    if (tenancy.tenantUid != null && tenancy.tenantUid!.isNotEmpty) {
+      try {
+        await _messaging.queueNotification(
+          targetUid: tenancy.tenantUid,
+          title: 'Move-In Confirmed (${room.roomNumber})',
+          body: updatedTenancy.isWaitingForDeposit
+              ? 'Move-in date set to ${AppDateUtils.formatDate(stayDate)}. Please complete your security deposit first.'
+              : 'Welcome! Day 1 stay started (${AppDateUtils.formatDate(stayDate)}). Your 1st month rent is now open; next rent comes after 30 days.',
+          data: {'tenancy_id': tenancy.id, 'type': 'move_in_confirmed'},
         );
       } catch (_) {}
     }
@@ -1125,8 +1288,12 @@ class FirestoreService {
     final now = DateTime.now();
     if (!tenancy.hasFirstRentUnlocked(now)) return;
 
-    final monthKey = AppDateUtils.billingMonthKey(now);
-    final billId = '${tenancy.id}_$monthKey';
+    final cycleStart = tenancy.currentCycleStartDate(now);
+    final billId = tenancy.currentCycleBillId(now);
+    final dueDate = tenancy.currentCycleDueDate(now);
+    if (cycleStart == null || billId == null || dueDate == null) return;
+
+    final monthKey = AppDateUtils.billingMonthKey(cycleStart);
     final billRef = _firestore
         .collection(AppConstants.monthlyBillsCollection)
         .doc(billId);
@@ -1134,12 +1301,6 @@ class FirestoreService {
     if (existing.exists) return;
 
     final rate = property.rateForCategory(tenancy.roomCategory);
-    final dueDate = AppDateUtils.billingDueDateForTenancyMonth(
-      anchorDate: tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate,
-      rentDueDay: tenancy.rentDueDay,
-      year: now.year,
-      month: now.month,
-    );
 
     final bill = MonthlyBill(
       id: billId,

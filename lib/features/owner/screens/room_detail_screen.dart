@@ -28,7 +28,6 @@ class RoomDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final firestore = context.read<FirestoreService>();
-    final currentMonth = AppDateUtils.billingMonthKey(DateTime.now());
     final tenancyId = room.currentTenancyId;
 
     if (tenancyId == null) {
@@ -50,17 +49,10 @@ class RoomDetailScreen extends StatelessWidget {
           ),
           builder: (context, billsSnap) {
             final bills = billsSnap.data ?? const [];
-            final rawCurrentBill = bills.cast<MonthlyBill?>().firstWhere(
-                  (b) => b?.billingMonth == currentMonth,
-                  orElse: () => bills.isNotEmpty ? bills.first : null,
-                );
-            final currentBill = rawCurrentBill != null &&
-                    BillingService.isPrematureFirstCycleBill(
-                      rawCurrentBill,
-                      tenancy,
-                    )
-                ? null
-                : rawCurrentBill;
+            final currentBill = BillingService.selectActiveBillForTenancy(
+              tenancy,
+              bills,
+            );
 
             final isBeforeFirstRent = tenancy != null &&
                 !tenancy.hasFirstRentUnlocked() &&
@@ -75,6 +67,20 @@ class RoomDetailScreen extends StatelessWidget {
                     room,
                     currentBill,
                   );
+
+            if (tenancy != null &&
+                tenancy.hasFirstRentUnlocked() &&
+                billsSnap.hasData &&
+                currentBill == null) {
+              Future.microtask(() async {
+                try {
+                  await firestore.ensureCurrentMonthBillForTenancy(
+                    property: property,
+                    tenancy: tenancy,
+                  );
+                } catch (_) {}
+              });
+            }
 
             return Scaffold(
               appBar: AppBar(
@@ -137,6 +143,14 @@ class RoomDetailScreen extends StatelessWidget {
                           const SizedBox(height: 14),
                           _DepositStatusCard(tenancy: tenancy),
                         ],
+                        if (!tenancy.hasMovedIn) ...[
+                          const SizedBox(height: 14),
+                          _MoveInConfirmationCard(
+                            property: property,
+                            room: room,
+                            tenancy: tenancy,
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         if (currentBill != null) ...[
                           _CurrentBillCard(
@@ -144,6 +158,37 @@ class RoomDetailScreen extends StatelessWidget {
                             room: room,
                             bill: currentBill,
                           ),
+                          if (currentBill.isPaid) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.infoBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppTheme.infoBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.event_repeat_rounded,
+                                    color: AppTheme.primaryIndigo,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Stay Started: ${AppDateUtils.formatDate(tenancy.moveInDate)} • Next Monthly Rent opens after 30 days on ${AppDateUtils.formatDate(tenancy.nextRentUnlockDate())}.',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.infoInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 14),
                         ] else if (!tenancy.hasFirstRentUnlocked()) ...[
                           Card(
@@ -158,9 +203,11 @@ class RoomDetailScreen extends StatelessWidget {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      !tenancy.isDepositPaid
-                                          ? 'Waiting for Security Deposit first — 30-day rent cycle starts once deposit is paid & verified (overdue begins the day after Day 30).'
-                                          : 'Deposit Paid ✓ — Monthly Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) + Light Bill unlocks after 30 days on ${AppDateUtils.formatDate(tenancy.firstRentEligibleDate)}. Overdue starts on the next day if unpaid.',
+                                      tenancy.isWaitingForDeposit
+                                          ? 'Step 1: Waiting for Security Deposit first. Then when tenant officially moves in to stay, 1st Month Rent unlocks on Day 1.'
+                                          : (tenancy.isWaitingForMoveIn
+                                              ? 'Deposit Paid ✓ — Waiting for tenant to officially move in (2–3 days later). Tap "Confirm Tenant Moved In" above when stay starts.'
+                                              : '1st Month Rent (${CurrencyFormatter.format(tenancy.agreedMonthlyRent)}) starts on Stay Day ${AppDateUtils.formatDate(tenancy.firstRentEligibleDate)}; next rent follows 30 days later.'),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: AppTheme.textMuted,
@@ -397,6 +444,15 @@ class _TenantOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
+            'Stay Started: ${tenancy.hasMovedIn ? AppDateUtils.formatDate(tenancy.moveInDate) : 'Awaiting Official Move-In'}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.creamHighlight,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
             'Agreement: ${AppDateUtils.formatDate(tenancy.agreementStartDate)} → ${AppDateUtils.formatDate(tenancy.agreementExpiryDate)}',
             style: const TextStyle(
               fontSize: 12,
@@ -434,6 +490,123 @@ class _TenantOverviewCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MoveInConfirmationCard extends StatelessWidget {
+  const _MoveInConfirmationCard({
+    required this.property,
+    required this.room,
+    required this.tenancy,
+  });
+
+  final Property property;
+  final Room room;
+  final Tenancy tenancy;
+
+  Future<void> _confirmMoveIn(BuildContext context, DateTime date) async {
+    final firestore = context.read<FirestoreService>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await firestore.confirmTenantMoveIn(
+        property: property,
+        room: room,
+        tenancy: tenancy,
+        moveInDate: date,
+      );
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Official stay started (${AppDateUtils.formatDate(date)}). 1st Month Rent is now open!',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Failed to confirm move-in: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDepositReady = tenancy.isDepositPaid;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(
+            left: BorderSide(color: AppTheme.primaryIndigo, width: 5),
+          ),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Official Stay / Move-In Day',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                StatusBadge(
+                  label: isDepositReady ? 'READY TO MOVE IN' : 'BOOKED',
+                  color: AppTheme.primaryIndigo,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isDepositReady
+                  ? 'Deposit is paid ✓! When ${tenancy.tenantName} arrives to live in ${room.roomNumber} (typically 2–3 days after deposit), confirm move-in below. Day 1 staying starts 1st Month Rent, and next rent unlocks after 30 days.'
+                  : 'First let tenant pay Security Deposit. Once deposit is paid and they arrive to live in ${room.roomNumber}, confirm Move-In to activate 1st Month Rent from Day 1.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.textMuted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.luggage_rounded),
+                    label: const Text('Moved In Today'),
+                    onPressed: () => _confirmMoveIn(context, DateTime.now()),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                    label: const Text('Pick Date'),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                      );
+                      if (picked != null && context.mounted) {
+                        await _confirmMoveIn(context, picked);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

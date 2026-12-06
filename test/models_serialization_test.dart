@@ -112,6 +112,15 @@ void main() {
       expect(parsedTenancy.depositStatus, DepositPaymentStatus.pendingApproval);
       expect(parsedTenancy.depositPaymentMode, PaymentMode.upi);
       expect(parsedTenancy.depositBalancePending, 50000);
+      expect(parsedTenancy.hasMovedIn, isFalse);
+
+      final stayDate = DateTime(2026, 12, 6);
+      final movedIn = Tenancy.fromMap(
+        tenancy.copyWith(moveInDate: stayDate).toMap(),
+        docId: 't1',
+      );
+      expect(movedIn.hasMovedIn, isTrue);
+      expect(movedIn.moveInDate, stayDate);
 
       final bill = MonthlyBill(
         id: 't1_2026-12',

@@ -22,7 +22,9 @@ class Tenancy {
     required this.emergencyContactPhone,
     required this.agreementStartDate,
     required this.agreementExpiryDate,
+    this.moveInDate,
     this.rentDueDay = 5,
+    this.firstRentGraceDays = 5,
     required this.agreedMonthlyRent,
     required this.agreedSecurityDeposit,
     this.depositStatus = DepositPaymentStatus.unpaid,
@@ -71,7 +73,9 @@ class Tenancy {
   final String emergencyContactPhone;
   final DateTime agreementStartDate;
   final DateTime agreementExpiryDate;
+  final DateTime? moveInDate;
   final int rentDueDay;
+  final int firstRentGraceDays;
   final double agreedMonthlyRent;
   final double agreedSecurityDeposit;
   final DepositPaymentStatus depositStatus;
@@ -116,26 +120,57 @@ class Tenancy {
       depositStatus == DepositPaymentStatus.paid ||
       depositBalancePending <= 0.01;
 
-  /// Anchor date for the 30-day rent cycle:
-  /// once the starting deposit is paid, the 30-day rent countdown begins from
-  /// the deposit payment/verification date (or move-in date if zero deposit).
+  bool get isWaitingForDeposit =>
+      agreedSecurityDeposit > 0 && !isDepositPaid;
+
+  bool get hasMovedIn => moveInDate != null;
+
+  /// Anchor date once the starting security deposit is cleared (or move-in/agreement
+  /// date if zero deposit is configured).
   DateTime? get depositPaidAnchorDate {
-    if (agreedSecurityDeposit <= 0) return agreementStartDate;
+    if (agreedSecurityDeposit <= 0) return moveInDate ?? agreementStartDate;
     if (!isDepositPaid) return null;
     return depositVerifiedAt ?? depositPaidAt ?? agreementStartDate;
   }
 
-  /// First date (Day 30) when monthly rent + light bill opens; overdue begins
-  /// the following day (Day 31).
-  DateTime get firstRentEligibleDate =>
-      AppDateUtils.addThirtyDays(depositPaidAnchorDate ?? agreementStartDate);
+  /// Due deadline for the deposit-month rent (`depositPaidAnchorDate + firstRentGraceDays`).
+  DateTime get firstRentDueDate {
+    final anchor = AppDateUtils.dateOnly(
+      depositPaidAnchorDate ?? agreementStartDate,
+    );
+    return AppDateUtils.cycleEndOfDayDueDate(
+      anchor.add(Duration(days: firstRentGraceDays)),
+    );
+  }
+
+  /// Due date for a specific billing month:
+  /// - In the month the deposit was paid: `depositPaidAnchorDate + firstRentGraceDays`
+  ///   (e.g. within 5 days by default, or whatever day limit the owner set).
+  /// - In subsequent months: [rentDueDay] clamped to the month, never earlier than
+  ///   [firstRentDueDate].
+  DateTime dueDateForBillingMonth(int year, int month) {
+    final anchor = AppDateUtils.dateOnly(
+      depositPaidAnchorDate ?? agreementStartDate,
+    );
+    final graceDue = firstRentDueDate;
+    if (anchor.year == year && anchor.month == month) {
+      return graceDue;
+    }
+    final standardDue = AppDateUtils.clampedDueDateForMonth(
+      year: year,
+      month: month,
+      dueDay: rentDueDay,
+    );
+    return standardDue.isBefore(graceDue) ? graceDue : standardDue;
+  }
+
+  /// First date when monthly rent unlocks (immediately on Deposit Paid day).
+  DateTime get firstRentEligibleDate => AppDateUtils.dateOnly(
+        depositPaidAnchorDate ?? agreementStartDate,
+      );
 
   bool hasFirstRentUnlocked([DateTime? now]) {
-    if (agreedSecurityDeposit > 0 && !isDepositPaid) {
-      return false;
-    }
-    final today = AppDateUtils.dateOnly(now ?? DateTime.now());
-    return !today.isBefore(firstRentEligibleDate);
+    return !isWaitingForDeposit;
   }
 
   factory Tenancy.fromMap(Map<String, dynamic> map, {String? docId}) {
@@ -169,7 +204,10 @@ class Tenancy {
           ModelParseUtils.parseDate(map['agreement_start_date']),
       agreementExpiryDate:
           ModelParseUtils.parseDate(map['agreement_expiry_date']),
+      moveInDate: ModelParseUtils.parseNullableDate(map['move_in_date']),
       rentDueDay: ModelParseUtils.parseInt(map['rent_due_day'], 5),
+      firstRentGraceDays:
+          ModelParseUtils.parseInt(map['first_rent_grace_days'], 5).clamp(0, 30),
       agreedMonthlyRent:
           ModelParseUtils.parseDouble(map['agreed_monthly_rent']),
       agreedSecurityDeposit: agreedDeposit,
@@ -233,7 +271,9 @@ class Tenancy {
       'emergency_contact_phone': emergencyContactPhone,
       'agreement_start_date': ModelParseUtils.toTimestamp(agreementStartDate),
       'agreement_expiry_date': ModelParseUtils.toTimestamp(agreementExpiryDate),
+      'move_in_date': ModelParseUtils.toTimestamp(moveInDate),
       'rent_due_day': rentDueDay,
+      'first_rent_grace_days': firstRentGraceDays,
       'agreed_monthly_rent': agreedMonthlyRent,
       'agreed_security_deposit': agreedSecurityDeposit,
       'deposit_status': depositStatus.value,
@@ -285,7 +325,10 @@ class Tenancy {
     String? emergencyContactPhone,
     DateTime? agreementStartDate,
     DateTime? agreementExpiryDate,
+    DateTime? moveInDate,
+    bool clearMoveInDate = false,
     int? rentDueDay,
+    int? firstRentGraceDays,
     double? agreedMonthlyRent,
     double? agreedSecurityDeposit,
     DepositPaymentStatus? depositStatus,
@@ -335,7 +378,9 @@ class Tenancy {
           emergencyContactPhone ?? this.emergencyContactPhone,
       agreementStartDate: agreementStartDate ?? this.agreementStartDate,
       agreementExpiryDate: agreementExpiryDate ?? this.agreementExpiryDate,
+      moveInDate: clearMoveInDate ? null : (moveInDate ?? this.moveInDate),
       rentDueDay: rentDueDay ?? this.rentDueDay,
+      firstRentGraceDays: firstRentGraceDays ?? this.firstRentGraceDays,
       agreedMonthlyRent: agreedMonthlyRent ?? this.agreedMonthlyRent,
       agreedSecurityDeposit:
           agreedSecurityDeposit ?? this.agreedSecurityDeposit,

@@ -116,30 +116,48 @@ class AppDateUtils {
     return dateOnly(start).add(const Duration(days: 30));
   }
 
+  static int cycleIndexFromMoveIn(DateTime moveInDate, [DateTime? now]) {
+    final current = dateOnly(now ?? DateTime.now());
+    final anchor = dateOnly(moveInDate);
+    final diffDays = current.difference(anchor).inDays;
+    if (diffDays < 0) return -1;
+    return diffDays ~/ 30;
+  }
+
+  static DateTime cycleStartDate(DateTime moveInDate, int cycleIndex) {
+    return dateOnly(moveInDate).add(Duration(days: cycleIndex * 30));
+  }
+
+  static DateTime cycleEndOfDayDueDate(DateTime cycleDate) {
+    return DateTime(cycleDate.year, cycleDate.month, cycleDate.day, 23, 59, 59);
+  }
+
   static DateTime billingDueDateForTenancyMonth({
     required DateTime anchorDate,
     required int rentDueDay,
     required int year,
     required int month,
   }) {
-    final firstEligible = addThirtyDays(anchorDate);
-    if (firstEligible.year == year && firstEligible.month == month) {
-      return DateTime(
-        firstEligible.year,
-        firstEligible.month,
-        firstEligible.day,
-        23,
-        59,
-        59,
-      );
+    final anchor = dateOnly(anchorDate);
+    if (anchor.year == year && anchor.month == month) {
+      return cycleEndOfDayDueDate(anchor);
     }
-    final effectiveDay = firstEligible.day > rentDueDay
-        ? firstEligible.day
-        : rentDueDay;
+    final monthStart = DateTime(year, month, 1);
+    final idx = cycleIndexFromMoveIn(anchor, monthStart);
+    if (idx >= 0) {
+      final cycleDate = cycleStartDate(anchor, idx);
+      if (cycleDate.year == year && cycleDate.month == month) {
+        return cycleEndOfDayDueDate(cycleDate);
+      }
+      final nextCycle = cycleStartDate(anchor, idx + 1);
+      if (nextCycle.year == year && nextCycle.month == month) {
+        return cycleEndOfDayDueDate(nextCycle);
+      }
+    }
     return clampedDueDateForMonth(
       year: year,
       month: month,
-      dueDay: effectiveDay,
+      dueDay: rentDueDay,
     );
   }
 }

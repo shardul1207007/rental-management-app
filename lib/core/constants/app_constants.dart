@@ -20,6 +20,7 @@ class AppConstants {
   static const double defaultResidentialElectricityRate = 9.0;
   static const double defaultCommercialElectricityRate = 12.0;
   static const int defaultRentDueDay = 5;
+  static const int defaultFirstRentDaysAfterDeposit = 5;
   static const int minDaysBeforeDueForPartialRequest = 5;
   static const int vacateNoticeDurationDays = 30;
   static const int agreementExpiryWarningDays = 30;

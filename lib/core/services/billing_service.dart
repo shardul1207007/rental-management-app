@@ -95,6 +95,38 @@ class BillingService {
         bill.status != BillStatus.pendingApproval;
   }
 
+  static MonthlyBill? selectActiveBillForTenancy(
+    Tenancy? tenancy,
+    List<MonthlyBill> tenancyBills, [
+    DateTime? now,
+  ]) {
+    final valid = tenancyBills
+        .where((b) => !isPrematureFirstCycleBill(b, tenancy, now))
+        .toList();
+    if (valid.isEmpty) return null;
+
+    final monthKey = AppDateUtils.billingMonthKey(now ?? DateTime.now());
+    final currentMonthBill = valid.cast<MonthlyBill?>().firstWhere(
+          (b) => b?.billingMonth == monthKey,
+          orElse: () => null,
+        );
+    if (currentMonthBill != null) {
+      if (currentMonthBill.balancePending > 0.01) return currentMonthBill;
+      final earlierUnpaid = valid
+          .where((b) => !b.isPaid && b.balancePending > 0.01)
+          .toList()
+        ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      return earlierUnpaid.isNotEmpty ? earlierUnpaid.first : currentMonthBill;
+    }
+
+    final earlierUnpaid = valid
+        .where((b) => !b.isPaid && b.balancePending > 0.01)
+        .toList()
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    if (earlierUnpaid.isNotEmpty) return earlierUnpaid.first;
+    return valid.first;
+  }
+
   static RoomStatus computeEffectiveRoomStatus(
     Room room,
     MonthlyBill? currentBill, [
@@ -143,19 +175,15 @@ class BillingService {
       if (!tenancy.hasFirstRentUnlocked(now)) continue;
 
       // Check previous month's approved carry-forward partial balance
-      final carryForward = await _findCarryForwardBalance(
-        tenancyId: tenancyId,
+      final prevMonthDate = DateTime(now.year, now.month - 1, 1);
+      final prevBillId = '${tenancyId}_${AppDateUtils.billingMonthKey(prevMonthDate)}';
+      final carryForward = await _findCarryForwardBalanceForBillId(
+        prevBillId: prevBillId,
         ownerId: property.ownerId,
-        currentDate: now,
       );
 
       final rate = property.rateForCategory(room.category);
-      final dueDate = AppDateUtils.billingDueDateForTenancyMonth(
-        anchorDate: tenancy.depositPaidAnchorDate ?? tenancy.agreementStartDate,
-        rentDueDay: tenancy.rentDueDay,
-        year: now.year,
-        month: now.month,
-      );
+      final dueDate = tenancy.dueDateForBillingMonth(now.year, now.month);
       final totalPayable = tenancy.agreedMonthlyRent + carryForward;
 
       final bill = MonthlyBill(
@@ -187,18 +215,25 @@ class BillingService {
         updatedAt: now,
       );
 
-      await billRef.set(bill.toMap());
+      final batch = _firestore.batch();
+      batch.set(billRef, bill.toMap());
+      if (room.status == RoomStatus.paid) {
+        batch.update(
+          _firestore.collection(AppConstants.roomsCollection).doc(room.id),
+          {
+            'status': RoomStatus.due.value,
+            'updated_at': FieldValue.serverTimestamp(),
+          },
+        );
+      }
+      await batch.commit();
     }
   }
 
-  Future<double> _findCarryForwardBalance({
-    required String tenancyId,
+  Future<double> _findCarryForwardBalanceForBillId({
+    required String prevBillId,
     required String ownerId,
-    required DateTime currentDate,
   }) async {
-    final prevMonthDate = DateTime(currentDate.year, currentDate.month - 1, 1);
-    final prevMonthKey = AppDateUtils.billingMonthKey(prevMonthDate);
-    final prevBillId = '${tenancyId}_$prevMonthKey';
 
     final prevBillSnap = await _firestore
         .collection(AppConstants.monthlyBillsCollection)
