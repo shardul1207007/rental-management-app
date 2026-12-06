@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rental_management_app/core/constants/enums.dart';
-import 'package:rental_management_app/core/utils/validators.dart';
-import 'package:rental_management_app/models/models.dart';
+import 'package:rental_management_app/backend/constants/enums.dart';
+import 'package:rental_management_app/backend/utils/validators.dart';
+import 'package:rental_management_app/backend/models/models.dart';
 
 void main() {
   group('Validators', () {
@@ -55,6 +55,7 @@ void main() {
         residentialElectricityRate: 9.5,
         commercialElectricityRate: 13.0,
         defaultRentGraceDaysAfterDeposit: 7,
+        rentReminderDaysBeforeDue: 4,
         activeCategories: const [RoomCategory.oneBhk, RoomCategory.shop],
         createdAt: now,
         updatedAt: now,
@@ -63,6 +64,7 @@ void main() {
       expect(parsedProp.rateForCategory(RoomCategory.shop), 13.0);
       expect(parsedProp.rateForCategory(RoomCategory.oneBhk), 9.5);
       expect(parsedProp.defaultRentGraceDaysAfterDeposit, 7);
+      expect(parsedProp.rentReminderDaysBeforeDue, 4);
 
       final shopRoom = Room(
         id: 'r1',

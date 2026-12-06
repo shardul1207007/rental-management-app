@@ -4,7 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
-import 'core/services/messaging_service.dart';
+import 'backend/services/messaging_service.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {

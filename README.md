@@ -18,9 +18,9 @@ Production-ready Flutter + Firebase (FlutterFire BoM v5.2.0) application support
    This replaces `lib/firebase_options.dart` with your Firebase project credentials.
 4. **Enable Firebase Services in Firebase Console:**
    - **Authentication → Sign-in method → Phone** (Enable)
-   - **Cloud Firestore** (Deploy `firestore.rules` & `firestore.indexes.json`)
-   - **Firebase Storage** (Deploy `storage.rules`)
-   - **Cloud Functions** (Optional/Recommended: deploy `functions/` for scheduled 1st-of-month cron billing & FCM push dispatch)
+   - **Cloud Firestore** (Deploy `backend/firestore.rules` & `backend/firestore.indexes.json`)
+   - **Firebase Storage** (Deploy `backend/storage.rules`)
+   - **Cloud Functions** (Optional/Recommended: deploy `backend/functions/` for scheduled 1st-of-month cron billing & FCM push dispatch)
    ```bash
    firebase deploy --only firestore:rules,firestore:indexes,storage,functions
    ```
@@ -29,6 +29,11 @@ Production-ready Flutter + Firebase (FlutterFire BoM v5.2.0) application support
    flutter pub get
    flutter run
    ```
+
+## Project Structure
+- `backend/` — Firebase Cloud Functions (`backend/functions/`), Firestore security rules & indexes, Storage rules
+- `lib/backend/` — Data models (`models/`), Firebase & billing services (`services/`), state providers (`providers/`), constants & utilities (`constants/`, `utils/`)
+- `lib/frontend/` — UI screens (`screens/auth/`, `screens/discovery/`, `screens/owner/`, `screens/tenant/`), reusable widgets (`widgets/`), theme (`theme/`), and localization (`localization/`)
 
 ## Localization
 Built-in runtime localization supports:

@@ -49,4 +49,5 @@ app.*.map.json
 
 # Firebase Functions & temporary files
 functions/node_modules/
+backend/functions/node_modules/
 *.tmp

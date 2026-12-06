@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rental_management_app/core/constants/enums.dart';
-import 'package:rental_management_app/core/services/billing_service.dart';
-import 'package:rental_management_app/core/services/excel_generator.dart';
-import 'package:rental_management_app/core/services/pdf_generator.dart';
-import 'package:rental_management_app/core/utils/date_utils.dart';
-import 'package:rental_management_app/features/discovery/providers/discovery_provider.dart';
-import 'package:rental_management_app/models/models.dart';
+import 'package:rental_management_app/backend/constants/enums.dart';
+import 'package:rental_management_app/backend/services/billing_service.dart';
+import 'package:rental_management_app/backend/services/excel_generator.dart';
+import 'package:rental_management_app/backend/services/pdf_generator.dart';
+import 'package:rental_management_app/backend/utils/date_utils.dart';
+import 'package:rental_management_app/backend/providers/discovery_provider.dart';
+import 'package:rental_management_app/backend/models/models.dart';
 
 void main() {
   group('Billing & Policy Calculations', () {
@@ -200,6 +200,93 @@ void main() {
       expect(AppDateUtils.dateOnly(customDue), DateTime(2026, 12, 14));
       expect(AppDateUtils.daysOverdue(customDue, DateTime(2026, 12, 14)), 0);
       expect(AppDateUtils.daysOverdue(customDue, DateTime(2026, 12, 15)), 1);
+    });
+
+    test('identifies bills eligible for owner rent reminder before 5 days', () {
+      final dueDate = DateTime(2026, 12, 11, 23, 59, 59);
+      final openBill = MonthlyBill(
+        id: 'rem_1',
+        propertyId: 'p1',
+        roomId: 'r1',
+        roomNumber: '101',
+        roomCategory: RoomCategory.oneBhk,
+        tenancyId: 't1',
+        ownerId: 'o1',
+        tenantName: 'Asha',
+        tenantPhone: '+919876543210',
+        billingMonth: '2026-12',
+        baseRent: 9000,
+        electricityRatePerUnit: 9,
+        lightBillStatus: LightBillStatus.awaitingReading,
+        totalPayable: 9000,
+        balancePending: 9000,
+        dueDate: dueDate,
+        status: BillStatus.awaitingReading,
+        createdAt: DateTime(2026, 12, 1),
+        updatedAt: DateTime(2026, 12, 1),
+      );
+
+      // 6 days before due -> outside 5-day reminder window
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill,
+          daysBeforeDue: 5,
+          now: DateTime(2026, 12, 5),
+        ),
+        isFalse,
+      );
+      // 5 days before due -> eligible
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill,
+          daysBeforeDue: 5,
+          now: DateTime(2026, 12, 6),
+        ),
+        isTrue,
+      );
+      // Custom 3-day reminder lead -> false at 5 days left, true at 3 days left
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill,
+          daysBeforeDue: 3,
+          now: DateTime(2026, 12, 6),
+        ),
+        isFalse,
+      );
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill,
+          daysBeforeDue: 3,
+          now: DateTime(2026, 12, 8),
+        ),
+        isTrue,
+      );
+      // Already overdue -> still eligible for owner reminder
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill,
+          daysBeforeDue: 5,
+          now: DateTime(2026, 12, 12),
+        ),
+        isTrue,
+      );
+      // Pending verification or paid bills -> not eligible
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill.copyWith(status: BillStatus.pendingApproval),
+          daysBeforeDue: 5,
+          now: DateTime(2026, 12, 8),
+        ),
+        isFalse,
+      );
+      expect(
+        BillingService.isBillEligibleForReminder(
+          openBill.copyWith(status: BillStatus.paid, balancePending: 0),
+          daysBeforeDue: 5,
+          now: DateTime(2026, 12, 8),
+        ),
+        isFalse,
+      );
     });
   });
 

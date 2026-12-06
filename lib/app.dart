@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
-import 'core/constants/app_constants.dart';
-import 'core/localization/app_localizations.dart';
-import 'core/localization/locale_provider.dart';
-import 'core/services/auth_service.dart';
-import 'core/services/billing_service.dart';
-import 'core/services/firestore_service.dart';
-import 'core/services/messaging_service.dart';
-import 'core/services/storage_service.dart';
-import 'core/theme/app_theme.dart';
-import 'features/auth/providers/auth_provider.dart';
-import 'features/auth/screens/role_router_screen.dart';
-import 'features/discovery/providers/discovery_provider.dart';
-import 'features/owner/providers/owner_provider.dart';
+import 'backend/constants/app_constants.dart';
+import 'frontend/localization/app_localizations.dart';
+import 'frontend/localization/locale_provider.dart';
+import 'backend/services/auth_service.dart';
+import 'backend/services/billing_service.dart';
+import 'backend/services/firestore_service.dart';
+import 'backend/services/messaging_service.dart';
+import 'backend/services/storage_service.dart';
+import 'frontend/theme/app_theme.dart';
+import 'backend/providers/auth_provider.dart';
+import 'frontend/screens/auth/role_router_screen.dart';
+import 'backend/providers/discovery_provider.dart';
+import 'backend/providers/owner_provider.dart';
 
 class RentalManagementApp extends StatelessWidget {
   const RentalManagementApp({super.key});
